@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>하루 한 조각 파이썬</title>
+<meta name="description" content="하루에 하나씩 익히는 파이썬 조각">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Nanum+Gothic+Coding:wght@400;700&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15202b);--ink:light-dark(#16202a,#eef4f8);--soft:light-dark(#55636f,#a9bac7);--line:light-dark(#cbd6df,#36495a);--b:light-dark(#2b6296,#8cc4f5);--y:#ffd43b;--ed:#122a40;--ok:light-dark(#0b7a53,#5fdcab);--bad:#ff9d8c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.75 "IBM Plex Sans KR","Apple SD Gothic Neo",sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:break-word}
+h1,h2{font-family:"Jua","IBM Plex Sans KR",sans-serif;font-weight:400;line-height:1.2;margin:0}
+.w{max-width:1120px;margin:auto;padding-inline:max(16px,4vw)}
+button,textarea{font:inherit;color:inherit}button{cursor:pointer;min-height:44px}
+code,pre,#code{font-family:"Nanum Gothic Coding",ui-monospace,Menlo,monospace}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--b);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#top{background:var(--y);color:#16202a}#top .w{padding-block:16px 28px}
+.bar{display:flex;justify-content:space-between;gap:12px;font-weight:600;font-size:15px;margin-bottom:22px}
+#meta{font-weight:600;margin:0 0 6px}h1{font-size:clamp(32px,5vw,50px)}
+#key{font-size:19px;line-height:1.6;margin:12px 0 0;max-width:46em}
+</style>
+<header id="top"><div class="w"><div class="bar"><span>하루 한 조각 파이썬</span><span id="cnt"></span></div>
+<p id="meta"></p><h1 id="q"></h1><p id="key"></p></div></header>
+<style>
+main{padding-block:28px 40px}
+#open{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(24px,4vw,48px);align-items:start}
+@media(max-width:760px){#open{grid-template-columns:minmax(0,1fr)}}
+#txt p{margin:0 0 16px}
+dl{margin:20px 0 0;border-top:2px solid var(--line)}dl div{padding:10px 0;border-bottom:1px solid var(--line)}
+dt{color:var(--b);font-weight:700}dt code{font-size:16px;overflow-wrap:anywhere}dd{margin:0;font-size:16px}
+#ed{background:var(--ed);color:#eaf3fb;border-radius:14px;overflow:hidden}
+#code{display:block;width:100%;border:0;background:transparent;color:#eaf3fb;font-size:16px;line-height:1.6;padding:18px;white-space:pre;overflow:auto;resize:none;tab-size:4;caret-color:var(--y)}
+#code:focus-visible{outline-offset:-3px;outline-color:var(--y)}
+#keys{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:0 12px 12px}@media(min-width:761px){#keys{flex-wrap:wrap}}
+#keys button{flex:none;min-width:44px;background:#24435f;border:0;border-radius:8px;font-family:"Nanum Gothic Coding",monospace;font-size:16px;color:#eaf3fb;padding:0 10px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+#ed .row{padding:12px;background:#0c1f30}
+#ed .row button{border:0;border-radius:9px;background:#24435f;padding:4px 16px;font-weight:600}
+#ed #run{background:var(--y);color:#16202a;padding-inline:26px}
+#out{margin:0;padding:14px 18px 18px;background:#0c1f30;font-size:16px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;min-height:76px}
+#hint{margin:0;padding:12px 18px;background:#0c1f30;color:var(--bad);font-size:16px}
+#mis{margin-top:18px;border:2px solid var(--line);border-radius:14px;padding:16px 18px}
+#mis.ok{border-color:var(--ok)}#mis h2{font-size:23px}#mis p{margin:6px 0 10px}#mis pre{margin:0;font-size:16px;line-height:1.55;white-space:pre-wrap}
+#res{font-weight:600;color:var(--ok);margin:12px 0 0!important}
+.nav{margin-top:26px}.nav button,#peek{border:2px solid var(--b);border-radius:10px;background:transparent;padding:6px 18px;font-weight:600}
+.nav button:disabled{opacity:.35;cursor:default}
+</style>
+<main class="w">
+<section id="shut" hidden><p id="when"></p><button id="peek">미리 열기</button></section>
+<div id="open"><section><div id="txt"></div><dl id="dl"></dl></section>
+<section><div id="ed">
+<textarea id="code" aria-label="파이썬 코드" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea>
+<div id="keys" role="group" aria-label="기호 넣기"></div>
+<div class="row"><button id="run">실행</button><button id="reset">처음 코드로</button><button id="ans">정답 보기</button></div>
+<pre id="out" aria-live="polite"></pre><p id="hint" hidden></p></div>
+<div id="mis"><h2>오늘의 미션</h2><p id="mt"></p><pre id="want"></pre><p id="res" role="status" hidden></p></div></section></div>
+<div class="row nav"><button id="prev">이전</button><button id="now">오늘로</button><button id="next">다음</button></div>
+</main>
+<style>
+#all{background:light-dark(#e3eff9,#0e2436);padding-block:36px 56px}#all h2{font-size:29px;margin-bottom:14px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px}
+#grid button{background:var(--bg);border:0;border-radius:10px;padding:12px;text-align:start;display:flex;flex-direction:column;gap:4px;min-height:128px;line-height:1.4;font-size:15px}
+#grid b{font-family:"Jua",sans-serif;font-weight:400;font-size:20px}#grid small{font-size:13px;margin-top:auto;color:var(--soft)}
+#grid .did{background:var(--y);color:#16202a}#grid .did small{color:#16202a}
+#grid .lock{background:transparent;color:var(--soft);box-shadow:inset 0 0 0 2px var(--line)}
+#grid [aria-current=true]{outline:3px solid var(--b);outline-offset:2px}
+#all p{font-size:13px;color:var(--soft);margin:18px 0 0}
+</style>
+<section id="all"><div class="w"><h2>print에서 채팅 봇까지</h2><div id="grid"></div><p>페이지 안의 실행기는 Skulpt(MIT 라이선스)예요. 기초 문법용이라 외부 라이브러리는 쓸 수 없어요.</p></div></section>
+<script src="lessons.js"></script><script src="skulpt.min.js"></script><script src="skulpt-stdlib.js"></script>
+<script>{
+const $=i=>document.getElementById(i),K='daily-python-v1',D0=new Date(2026,11,28),WD='일월화수목금토';
+const day=()=>{const n=new Date();return Math.round((new Date(n.getFullYear(),n.getMonth(),n.getDate())-D0)/864e5)};
+const dt=i=>new Date(2026,11,28+i),at=i=>`${dt(i).getMonth()+1}월 ${dt(i).getDate()}일`;
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+let S={did:{},code:{},peek:{}},cur=0,busy=false;
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+const isOpen=i=>i<=day()||S.peek[i];
+const home=()=>{const d=day();if(d<30)return Math.max(0,d);const u=D.findIndex((_,i)=>!S.did[i]);return u<0?0:u};
+const fit=()=>{$('code').style.height='auto';$('code').style.height=$('code').scrollHeight+4+'px'};
+const setCode=s=>{$('code').value=s;fit()};
+const keep=()=>{const v=$('code').value;if(v===D[cur][6])delete S.code[cur];else S.code[cur]=v;save();fit()};
+function draw(){
+ const [f,n,q,k,ps,dl,code,mt]=D[cur],o=isOpen(cur);
+ $('meta').textContent=`${at(cur)} ${WD[dt(cur).getDay()]}요일, ${cur+1}번째 조각 · ${f} · ${n}`;
+ $('q').textContent=q;$('key').textContent=k;$('key').hidden=!o;
+ $('open').hidden=!o;$('shut').hidden=!!o;$('when').textContent=`${at(cur)}에 열려요. 앞 조각을 다 봤다면 미리 열어도 좋아요.`;
+ $('txt').innerHTML=ps.map(x=>`<p>${esc(x)}</p>`).join('');
+ $('dl').innerHTML=dl.map(([a,b])=>`<div><dt><code>${esc(a)}</code></dt><dd>${esc(b)}</dd></div>`).join('');
+ setCode(S.code[cur]??code);$('out').textContent='결과를 먼저 짐작해 본 뒤 실행을 눌러 보세요.';$('hint').hidden=true;
+ $('mt').textContent=mt;$('want').textContent=OUT[cur];$('res').hidden=!S.did[cur];$('res').textContent='이미 성공한 미션이에요.';$('mis').className=S.did[cur]?'ok':'';
+ $('prev').disabled=!cur;$('next').disabled=cur==29;list();
+}
+function list(){
+ $('cnt').textContent=`${Object.keys(S.did).length} / 30 성공`;
+ $('grid').innerHTML=D.map((d,i)=>`<button data-i="${i}" class="${S.did[i]?'did':isOpen(i)?'':'lock'}" aria-current="${i==cur}"><b>${d[1]}</b><span>${isOpen(i)?d[2]:d[0]}</span><small>${at(i)}${S.did[i]?' ✓ 성공':''}</small></button>`).join('');
+}
+const HINT=[[/TimeLimit|exceeded run time/i,'3초 넘게 돌아서 멈췄어요. 되풀이가 끝나는 조건을 확인해 보세요.'],[/IndentationError|unindent|indent/i,'들여쓰기가 어긋났어요. 콜론 다음 줄은 네 칸 들이고, 같은 묶음은 칸 수를 맞춰요.'],[/bad token T_OP/i,'여기서 읽을 수 없는 글자를 만났어요. 따옴표 없이 적은 한글이 있는지 보세요.'],[/SyntaxError|bad token|EOF|ParseError|TokenError/i,'문법이 어긋났어요. 콜론을 빠뜨렸는지, 괄호와 따옴표의 짝이 맞는지, 들여쓰기가 맞는지 보세요.'],[/NameError/,'처음 보는 이름이 있어요. 오타이거나, 글자인데 따옴표를 빠뜨렸을 수 있어요.'],[/ZeroDivision/,'0으로는 나눌 수 없어요.'],[/IndexError/,'없는 칸 번호를 불렀어요. 번호는 0부터 시작해요.'],[/KeyError/,'딕셔너리에 없는 이름이에요.'],[/ValueError/,'값의 모양이 맞지 않아요. 숫자로 바꿀 수 없는 글자일 수 있어요.'],[/TypeError/,'종류가 다른 값을 섞었거나, 함수에 넣은 재료 수가 달라요.'],[/AttributeError/,'점 뒤에 적은 기능이 없어요. 오타인지 확인해 보세요.'],[/ImportError|ModuleNotFound/,'여기서는 쓸 수 없는 도구예요. math와 random은 쓸 수 있어요.']];
+const norm=s=>s.split('\n').map(x=>x.trimEnd()).join('\n').trim();
+async function exec(src){
+ let o='';
+ Sk.configure({output:s=>{if(o.length<20000)o+=s},read:f=>{if(!Sk.builtinFiles?.files[f])throw 'File not found: '+f;return Sk.builtinFiles.files[f]},__future__:Sk.python3,execLimit:3000,yieldLimit:100});
+ try{await Sk.misceval.asyncToPromise(()=>Sk.importMainWithBody('<stdin>',false,src,true));return {o}}
+ catch(e){const L=e.traceback?.[0]?.lineno;return {o,e:e.toString().replace(/ on line \d+$/,''),L}}
+}
+window.runPy=exec;
+async function run(){
+ if(busy)return;
+ if(!window.Sk){$('out').textContent='실행기를 불러오지 못했어요. 페이지를 새로 열어 보세요.';return}
+ busy=true;const i=cur,src=$('code').value.replace(/[“”]/g,'"').replace(/[‘’]/g,"'").replace(/\u00a0/g,' ').replace(/\t/g,'    ');
+ $('out').textContent='실행하는 중이에요.';await new Promise(r=>setTimeout(r,30));
+ const {o,e,L}=await exec(src);busy=false;if(i!=cur)return;
+ $('out').textContent=o||(e?'':'출력이 없어요. print로 보여 달라고 해 보세요.');
+ $('hint').hidden=!e;if(e)$('hint').textContent=`${L?L+'번째 줄: ':''}${(HINT.find(h=>h[0].test(e))||[0,'문제가 생겼어요.'])[1]} (${e})`;
+ if(!e&&norm(o)===norm(OUT[i])){S.did[i]=1;save();$('mis').className='ok';$('res').hidden=false;$('res').textContent='성공! 목표와 똑같이 나왔어요.';list()}
+ else{$('mis').className=S.did[i]?'ok':'';$('res').hidden=!S.did[i]}
+}
+$('keys').innerHTML=[['    ','들여쓰기'],...'"():[]=_{}+*#%'.split('').map(x=>[x,x])].map(([v,n])=>`<button data-v='${v}'>${n}</button>`).join('');
+const ins=v=>{const c=$('code');c.setRangeText(v,c.selectionStart,c.selectionEnd,'end');keep()};
+$('keys').onmousedown=e=>e.preventDefault();
+$('keys').onclick=e=>{const b=e.target.closest('button');if(b){ins(b.dataset.v);$('code').focus()}};
+$('code').oninput=keep;
+$('code').onkeydown=e=>{
+ if(e.key=='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();run()}
+ else if(e.key=='Enter'&&!e.isComposing&&!e.shiftKey){const c=e.target,l=c.value.slice(0,c.selectionStart).split('\n').pop(),p=l.match(/^ */)[0]+(/:\s*$/.test(l)?'    ':'');if(p){e.preventDefault();ins('\n'+p)}}
+};
+$('run').onclick=run;
+$('reset').onclick=()=>{setCode(D[cur][6]);keep()};
+$('ans').onclick=()=>{setCode(D[cur][8]);keep();$('out').textContent='정답 코드를 넣었어요. 무엇이 달라졌는지 찾은 뒤 실행해 보세요.';$('hint').hidden=true};
+function go(i){cur=Math.min(29,Math.max(0,i));draw();scrollTo({top:0})}
+$('grid').onclick=e=>{const b=e.target.closest('button');if(b)go(+b.dataset.i)};
+$('prev').onclick=()=>go(cur-1);$('next').onclick=()=>go(cur+1);$('now').onclick=()=>go(home());
+$('peek').onclick=()=>{S.peek[cur]=1;save();draw()};
+addEventListener('resize',fit);document.fonts?.ready.then(fit);
+let last=day();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&day()!=last){last=day();list()}});
+const start=d=>{try{S={...S,...JSON.parse(localStorage.getItem(K)||'{}')}}catch(e){}
+ if(d&&d.S)S={...S,...d.S};cur=d&&d.cur!=null?d.cur:home();draw()};
+const h=window.claude?.hot;h?.snapshot?.(()=>({S,cur}));
+if(h?.ready)h.ready(start);else start(h?.data??{});
+}</script><footer style="text-align:center;padding-bottom:24px"><a href="../" style="display:inline-block;padding:12px 16px;color:inherit;font:600 15px/1.4 'IBM Plex Sans KR',system-ui,sans-serif">하루 한 조각 목록</a></footer></body></html>

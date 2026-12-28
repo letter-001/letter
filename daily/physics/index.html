@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>하루 한 조각 물리</title>
+<meta name="description" content="움직임부터 양자까지 하루에 하나씩 읽는 물리 조각">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10172b);--ink:light-dark(#141a2e,#eef2ff);--soft:light-dark(#566080,#aab4d6);--grid:light-dark(#d5e2fb,#22305a);--line:light-dark(#b9c8ea,#3a4a7c);--b:light-dark(#2350e0,#7da0ff);--r:light-dark(#e63c24,#ff7a5e);--y:light-dark(#ffcf33,#ffd95c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.75 "IBM Plex Sans KR","Apple SD Gothic Neo",sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:break-word}
+h1,h2{font-family:"Do Hyeon","IBM Plex Sans KR",sans-serif;font-weight:400;line-height:1.15;margin:0}
+.w{max-width:1040px;margin:auto;padding-inline:max(16px,4vw)}
+button,textarea{font:inherit;color:inherit}button{cursor:pointer;min-height:44px}
+:focus-visible{outline:3px solid var(--r);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+.bar{background:#2350e0;color:#fff;font-weight:600;font-size:15px}.bar .w{display:flex;justify-content:space-between;gap:12px;padding-block:12px}
+#top{background:linear-gradient(var(--grid) 1px,transparent 1px) 0 0/24px 24px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/24px 24px,var(--bg);border-bottom:3px solid var(--b)}
+#top .w{padding-block:22px 28px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:center}
+#pic svg{display:block;width:100%;max-height:340px}
+#meta{font-weight:600;margin:0 0 8px;color:var(--b)}
+h1{font-size:clamp(33px,5.2vw,52px)}
+#law{display:inline-block;background:var(--y);color:#141a2e;font-weight:600;padding:3px 12px;border-radius:6px;margin:16px 0 0}
+@media(max-width:620px){.hero{grid-template-columns:minmax(0,1fr);gap:12px}#pic{order:-1}#pic svg{max-height:235px}}
+</style>
+<div class="bar"><div class="w"><span>하루 한 조각 물리</span><span id="cnt"></span></div></div>
+<header id="top"><div class="w hero"><div><p id="meta"></p><h1 id="q"></h1><p id="law"></p></div><div id="pic"></div></div></header>
+<style>
+#read{padding-block:28px 40px}#open{max-width:680px}#open p{margin:0 0 18px}
+#key{font-size:21px;line-height:1.55;font-weight:600}
+#open #try{border:2px solid var(--r);border-radius:12px;padding:14px 18px}#try b{color:var(--r)}
+label{display:block;font-weight:600;margin:26px 0 8px}
+textarea{width:100%;min-height:84px;padding:12px 14px;border:2px solid var(--line);border-radius:10px;background:transparent;font-size:16px;resize:vertical}
+textarea::placeholder{color:var(--soft)}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.row button,#peek{border:2px solid var(--b);border-radius:10px;background:transparent;padding:6px 18px;font-weight:600}
+#done[aria-pressed=true],#peek{background:#2350e0;color:#fff;border-color:#2350e0}
+.row button:disabled{opacity:.35;cursor:default}
+</style>
+<main class="w" id="read">
+<section id="shut" hidden><p id="when"></p><button id="peek">미리 열기</button></section>
+<section id="open"><p id="key"></p><div id="txt"></div><p id="try"></p>
+<label for="note">내 말로 한 문장 요약</label><textarea id="note" placeholder="친구에게 설명하듯 적어 보세요"></textarea>
+<div class="row"><button id="done" aria-pressed="false">다 읽었어요</button></div></section>
+<div class="row"><button id="prev">이전</button><button id="now">오늘로</button><button id="next">다음</button></div>
+</main>
+<style>
+#all{background:#2350e0;color:#fff;padding-block:36px 56px}#all h2{font-size:30px;margin-bottom:16px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px}
+#grid button{background:#fff;color:#141a2e;border:0;border-radius:8px;padding:12px;text-align:start;display:flex;flex-direction:column;gap:6px;min-height:132px;line-height:1.4;font-size:15px}
+#grid b{font-family:"Do Hyeon",sans-serif;font-weight:400;font-size:26px;line-height:1;color:#e63c24}
+#grid small{font-size:13px;margin-top:auto;font-weight:600}
+#grid .lock{background:transparent;color:#fff;box-shadow:inset 0 0 0 2px #8ea7f3}#grid .lock b{color:#ffcf33}
+#grid [aria-current=true]{outline:4px solid #ffcf33;outline-offset:1px}
+</style>
+<section id="all"><div class="w"><h2>버스에서 양자까지, 서른 걸음</h2><div id="grid"></div></div></section>
+<script>{
+const I='var(--ink)',P='var(--bg)',R='var(--r)',B='var(--b)',Y='var(--y)',S1='var(--line)',TAU=Math.PI*2;
+const c=(x,y,r,f=I,e='',a='')=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${e}>${a}</circle>`,
+ r=(x,y,w,h,f=I,e='',a='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" ${e}>${a}</rect>`,
+ p=(d,f=I,e='',a='')=>`<path d="${d}" fill="${f}" ${e}>${a}</path>`,
+ l=(d,s=I,w=4,e='',a='')=>`<path d="${d}" fill="none" stroke="${s}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${e}>${a}</path>`,
+ t=(x,y,s,f=I,z=12)=>`<text x="${x}" y="${y}" fill="${f}" font-size="${z}" font-weight="600" text-anchor="middle" font-family="IBM Plex Sans KR,sans-serif">${s}</text>`,
+ rep=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join(''),
+ vals=(f,n)=>Array.from({length:n+1},(_,i)=>f(i/n)).join(';'),
+ mv=(f,d=3,ty='translate',n=36)=>`<animateTransform attributeName="transform" type="${ty}" dur="${d}s" repeatCount="indefinite" values="${vals(f,n)}"/>`,
+ an=(k,f,d=3,n=24)=>`<animate attributeName="${k}" dur="${d}s" repeatCount="indefinite" values="${vals(f,n)}"/>`,
+ g=(s,a='',e='')=>`<g ${e}>${a}${s}</g>`,
+ sin=x=>+Math.sin(x).toFixed(3),cos=x=>+Math.cos(x).toFixed(3),cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const man=(x,y,f=I,s=1)=>`<g transform="translate(${x} ${y}) scale(${s})">${c(0,-34,10,f)}${p('M-14 14V-8a14 14 0 0 1 28 0V14z',f)}</g>`;
+const wave=(x0,x1,y,a,L,ph=0)=>'M'+Array.from({length:61},(_,i)=>{const x=x0+(x1-x0)*i/60;return `${x.toFixed(1)} ${(y+a*Math.sin(TAU*(x-x0)/L+ph)).toFixed(1)}`}).join('L');
+const arw=(x,y,L,f=R,rot=0)=>`<g transform="translate(${x} ${y}) rotate(${rot})">${l(`M0 0H${L}m-7-6 7 6-7 6`,f,4)}</g>`;
+const face=(x,y,R0,d,f)=>c(x,y,R0,P,`stroke="${f}" stroke-width="5"`)+rep(12,i=>l(`M${x} ${y-R0+6}v3`,f,2,`transform="rotate(${i*30} ${x} ${y})"`))+g(l(`M${x} ${y}V${y-R0+10}`,f,4),mv(k=>`${360*k} ${x} ${y}`,d,'rotate',4))+c(x,y,3,f);
+// [구역, 이름, 질문, 핵심, 문단들, 해 보기, 그림]
+const D=[
+['힘과 운동','관성','버스가 서면 왜 몸이 앞으로 쏠릴까?','누가 민 게 아니에요. 내 몸이 하던 움직임을 계속하려는 거예요.',['버스와 함께 달리던 몸은 버스가 멈춰도 계속 앞으로 가려고 해요. 발은 바닥에 붙잡혀 멈추는데 윗몸은 그대로 가니 쏠리는 거예요. 이 성질을 관성이라고 해요.','옛사람들은 움직이려면 계속 힘을 줘야 한다고 생각했어요. 갈릴레이와 뉴턴은 거꾸로 봤어요. 방해가 없으면 움직이는 것은 계속 움직여요. 멈추는 데에 이유가 필요한 거예요.'],'컵 위에 카드, 그 위에 동전을 올리고 카드를 옆으로 빠르게 튕겨 보세요. 동전은 컵 속으로 떨어져요.',l('M8 134H232',I,4)+g(r(40,46,130,74,Y,'rx="10"')+rep(3,i=>r(50+i*40,56,30,28,P,'rx="3"'))+c(70,122,12)+c(142,122,12)+c(70,122,5,P)+c(142,122,5,P)+g(man(106,100,R,.95),mv(k=>`${k<.5?-6*cl(k*8):k<.62?-6+30*(k-.5)/.12:24*cl(1-(k-.62)/.2)} 106 112`,4,'rotate')),mv(k=>`${k<.5?-40+180*k*(1-k*.4)-0:31+0*k} 0`,4))],
+['힘과 운동','자유 낙하','볼링공과 구슬, 뭐가 먼저 떨어질까?','공기가 없다면 똑같이 떨어져요.',['무거우면 더 세게 끌리지만, 그만큼 움직이기도 어려워요. 두 효과가 딱 상쇄돼서 낙하 속도는 무게와 상관이 없어요. 깃털이 느린 까닭은 공기가 떠받치기 때문이에요.','1971년 아폴로 15호의 데이비드 스콧은 공기 없는 달에서 망치와 깃털을 함께 놓았고, 둘은 동시에 떨어졌어요. 갈릴레이가 피사의 사탑에서 공을 떨어뜨렸다는 이야기는 실제로 했는지 분명하지 않아요.'],'같은 종이 두 장 중 하나만 구겨서 함께 떨어뜨려 보세요. 무게는 같은데 왜 다를까요?',l('M30 146H210',I,5)+l('M30 20H210',S1,3,'stroke-dasharray="5 7"')+g(c(84,40,22,B),mv(k=>`0 ${82*cl(k/.55)**2}`,2.4))+g(c(158,54,8,R),mv(k=>`0 ${82*cl(k/.55)**2}`,2.4))+rep(4,i=>l(`M112 ${40+i*i*9}h22`,S1,3))],
+['힘과 운동','작용과 반작용','로켓은 허공에서 무엇을 밀까?','자기가 뿜는 가스를 밀어요. 가스도 로켓을 똑같은 힘으로 밀어 줘요.',['힘은 언제나 짝으로 생겨요. 내가 벽을 밀면 벽도 나를 밀어요. 로켓은 가스를 뒤로 세게 내뿜고, 그 반대 방향으로 밀려나요. 그래서 공기가 없는 우주에서도 날 수 있어요.','1920년 뉴욕타임스는 진공에서는 밀 것이 없다며 로켓 연구자 고더드를 비웃었어요. 그리고 아폴로 11호가 달로 가던 1969년에 정정 기사를 실었어요.'],'풍선을 불어 묶지 말고 놓아 보세요. 가장 간단한 로켓이에요.',g(rep(9,i=>c(120+((i*7)%19-9),112,4+i%3*2,i%2?Y:R,'',an('cy',k=>108+((k+i/9)%1)*52,1.2,18)+an('opacity',k=>1-((k+i/9)%1),1.2,18)))+p('M120 14q26 28 20 74h-40q-6-46 20-74z',B)+p('M100 70l-18 26 20-4zM140 70l18 26-20-4z',R)+c(120,52,9,P)+r(108,90,24,10),mv(k=>`0 ${3*sin(TAU*k)}`,1.6))+arw(186,40,30,B,-90)+arw(186,100,30,R,90)+t(210,30,'로켓',B)+t(210,122,'가스',R)],
+['힘과 운동','마찰','마찰이 없으면 편할까?','한 발짝도 못 걸어요. 걷기는 발이 땅을 뒤로 미는 일이거든요.',['마찰은 움직임을 방해하지만 움직임을 가능하게도 해요. 자동차 바퀴도, 매듭도, 벽에 박힌 못도 마찰 덕분에 제 일을 해요. 얼음판에서 헤매는 까닭은 밀어낼 마찰이 모자라서예요.','얼음이 왜 미끄러운지는 의외로 까다로운 문제예요. 눌려서 녹는다는 설명만으로는 부족하고, 얼음 표면에 원래 있는 아주 얇은 액체 같은 층이 중요하다고 봐요.'],'책 두 권의 책장을 한 장씩 엇갈려 끼운 뒤 양쪽에서 당겨 보세요. 거의 빠지지 않아요.',l('M14 66H226',B,5)+t(200,86,'얼음',B)+g(r(14,38,30,26,B,'rx="3"'),mv(k=>`${170*cl(k*1.3)} 0`,3))+l('M14 136'+rep(26,i=>`l4 ${i%2?5:-5}l4 0`),R,4)+t(200,156,'거친 바닥',R)+g(r(14,104,30,26,R,'rx="3"'),mv(k=>`${62*(1-(1-cl(k*2.4))**2)} 0`,3))],
+['힘과 운동','궤도 운동','우주정거장에는 중력이 없을까?','있어요. 지상의 약 90%나 돼요. 계속 떨어지는 중이라 떠 보일 뿐이에요.',['공을 세게 던질수록 멀리 떨어지죠. 아주 빠르게, 초속 약 7.7km로 던지면 떨어지는 만큼 지구 표면도 굽어 내려가서 영원히 땅에 닿지 않아요. 이것이 궤도예요.','정거장과 사람이 함께 떨어지니 서로를 누르지 않아 무게가 느껴지지 않아요. 놀이기구가 뚝 떨어질 때 잠깐 붕 뜨는 느낌이 하루 종일 이어지는 셈이에요.'],'페트병 옆에 구멍을 뚫어 물을 넣고 욕실에서 떨어뜨려 보세요. 떨어지는 동안에는 물이 새지 않아요.',c(120,80,36,B)+p('M96 66q12-14 26-8 2 12-8 16-10 2-18-8zM122 88q14-6 20 4-4 14-14 16-8-8-6-20z',Y)+c(120,80,62,'none',`stroke="${S1}" stroke-width="3" stroke-dasharray="5 7"`)+g(r(110,10,20,14,R,'rx="2"')+r(92,13,15,8,I)+r(133,13,15,8,I)+l('M120 28v18m-5-5 5 5 5-5',R,3),mv(k=>`${360*k} 120 80`,7,'rotate',4))],
+['힘과 운동','각운동량 보존','팔을 오므리면 왜 더 빨리 돌까?','회전의 양은 그대로라서, 몸이 모이면 그만큼 빨라져요.',['도는 물체의 회전량은 무게가 축에서 얼마나 멀리 있는지와 도는 빠르기로 정해져요. 바깥에서 비트는 힘이 없으면 이 값이 유지돼요. 피겨 선수가 팔을 모으면 거리가 줄고, 그만큼 속도가 올라가요.','커다란 별이 작게 쪼그라들어 생긴 중성자별이 1초에 수백 번까지 도는 것도 같은 원리예요. 고양이가 떨어지며 몸을 뒤집는 기술에도 이 법칙이 숨어 있어요.'],'회전의자에 앉아 팔을 벌리고 천천히 돌다가 팔을 모아 보세요. 어지러우면 바로 멈추세요.',el(120,146,44,8,S1)+l('M120 62V108M120 108l-12 34M120 108l10 34',B,10)+c(120,40,14,R)+g(l('M-46 0H46',B,8)+c(-46,0,6,R)+c(46,0,6,R),mv(k=>{const L=k<.5?1:.35;return `${(L*Math.cos(TAU*(k<.5?k*4:2+(k-.5)*16))).toFixed(3)} 1`},5,'scale',90),'').replace('<g >','<g transform="translate(120 72)"><g>')+'</g>'],
+['힘과 운동','부력','쇳덩이 배는 어떻게 뜰까?','배가 밀어낸 물의 무게만큼 물이 배를 떠받쳐요.',['쇠구슬은 자기 무게보다 적은 물을 밀어내서 가라앉아요. 같은 쇠를 넓고 오목하게 펴면 훨씬 많은 물을 밀어내고, 그 물의 무게가 배와 같아지는 깊이에서 떠요.','아르키메데스가 이 원리를 정리했어요. 목욕탕에서 “유레카”를 외치며 뛰어나갔다는 이야기는 이백 년쯤 뒤의 기록에 나오니 전설에 가까워요.'],'알루미늄 포일 두 장으로 하나는 꼭꼭 뭉치고 하나는 배로 접어 물에 띄워 보세요.',r(0,72,240,88,B,'opacity=".28"')+l(wave(0,240,72,3,40),B,4)+g(p('M34 56h100l-16 40H50z',I)+r(62,34,40,22,R)+r(76,18,12,16,Y),mv(k=>`0 ${3*sin(TAU*k)}`,3))+arw(84,136,24,B,-90)+g(c(194,60,14,I),mv(k=>`0 ${84*cl(k*1.4)}`,3))],
+['에너지와 열','에너지 보존','그네는 왜 처음보다 높이 못 갈까?','에너지는 새로 생기지 않고 모습만 바꾸기 때문이에요.',['높은 곳의 그네는 떨어질 수 있는 에너지를 갖고 있어요. 내려오면 그 에너지가 빠르기로 바뀌고, 올라가면 다시 높이로 바뀌어요. 그래서 밀지 않는 한 처음 높이를 넘지 못해요.','현실의 그네가 점점 멈추는 것은 에너지가 사라져서가 아니에요. 공기와 줄의 마찰을 거쳐 아주 약간의 열로 흩어졌을 뿐이에요. 우리가 “에너지를 쓴다”는 말도 실은 “바꾼다”에 가까워요.'],'실에 열쇠를 매달아 코앞에서 가만히 놓아 보세요. 밀지만 않으면 돌아와도 코에 닿지 않아요.',l('M20 12H150',I,6)+g(l('M85 12V108',I,3)+c(85,112,14,R),mv(k=>`${42*cos(TAU*k)} 85 12`,3,'rotate'))+t(196,52,'높이',B)+r(168,58,56,14,S1)+r(168,58,56,14,B,'',an('width',k=>(56*cos(TAU*k)**2).toFixed(1),3))+t(196,100,'빠르기',R)+r(168,106,56,14,S1)+r(168,106,0,14,R,'',an('width',k=>(56*sin(TAU*k)**2).toFixed(1),3))],
+['에너지와 열','열전도','같은 방인데 쇠가 왜 더 차가울까?','온도는 같아요. 쇠가 내 손의 열을 더 빨리 가져가는 거예요.',['방에 오래 둔 쇠 손잡이와 나무 문은 온도가 같아요. 손이 느끼는 것은 온도 자체보다 열이 빠져나가는 속도예요. 쇠는 열을 잘 옮겨서 손이 금세 식어요.','같은 이유로 80도 사우나의 공기는 견딜 수 있지만 80도 물에는 바로 데어요. 겨울옷도 열을 만들지는 않아요. 옷 속에 갇힌 공기가 체온이 새는 것을 막아 줘요.'],'쇠 접시와 나무 도마에 얼음을 하나씩 올려 보세요. 차갑게 느껴진 쇠 쪽 얼음이 더 빨리 녹아요.',[['쇠',56,S1,7,1.1],['나무',176,Y,2,3.4]].map(([s,x,f,n,d])=>r(x-46,88,92,40,f,'rx="4"')+p(`M${x-26} 86V52q0-8 7-8t7 8V34q0-7 6-7t6 7v-4q0-7 6-7t6 7v6q0-6 6-6t6 6v50z`,'#f2b48c')+rep(n,i=>c(x-20+i*(40/Math.max(1,n-1)),90,4,R,'',an('cy',k=>86+36*((k+i/n)%1),d,18)+an('opacity',k=>1-((k+i/n)%1)*.8,d,18)))+t(x,150,s)).join('')],
+['에너지와 열','엔트로피','섞인 우유는 왜 저절로 안 갈라질까?','섞인 상태의 가짓수가 압도적으로 많기 때문이에요.',['커피에 우유를 부으면 입자들이 제멋대로 움직여요. 따로 모인 배치는 몇 가지뿐이지만 골고루 섞인 배치는 셀 수 없이 많아요. 그러니 아무렇게나 움직이다 보면 거의 틀림없이 섞인 쪽으로 가요.','이 가짓수의 정도를 엔트로피라고 해요. 닫힌 곳에서 엔트로피는 줄지 않아요. 물리 법칙 대부분은 거꾸로 돌려도 말이 되는데, 시간에 방향이 있어 보이는 까닭을 여기서 찾기도 해요.'],'쌀과 콩을 층층이 담아 통을 흔들어 보세요. 다시 나뉠 때까지 흔든다면 얼마나 걸릴까요?',l('M50 16V144H190V16',I,6)+rep(44,i=>{const a=i%2,x0=62+(i*29)%116,y0=(a?30:92)+(i*17)%44,x1=62+(i*53+a*31)%116,y1=30+(i*37)%106;return c(x0,y0,5,a?R:B,'',an('cx',k=>x0+(x1-x0)*cl(k*1.6)+4*sin(TAU*k*3+i)*cl(k*4)*(1-cl((k-.9)*10)),6,30)+an('cy',k=>y0+(y1-y0)*cl(k*1.6)+4*cos(TAU*k*3+i)*cl(k*4)*(1-cl((k-.9)*10)),6,30))})],
+['에너지와 열','물의 밀도','얼음은 왜 물에 뜰까?','물은 얼면서 오히려 부피가 약 9% 늘어나기 때문이에요.',['대부분의 물질은 굳으면서 촘촘해져요. 물은 달라요. 얼 때 분자들이 육각형 틀을 이루며 사이에 빈 공간이 생겨 같은 무게라도 더 커져요. 그래서 물보다 가벼워져 떠요.','덕분에 호수는 위부터 얼고 얼음이 이불이 되어 아래의 물고기가 겨울을 나요. 물은 약 4도일 때 가장 무거워서 깊은 호수 바닥은 한겨울에도 4도쯤을 유지하곤 해요.'],'얼음을 띄운 컵에 물을 가득 채우고 녹여 보세요. 얼음이 다 녹아도 물은 넘치지 않아요.',r(48,46,144,98,B,'opacity=".28"')+l('M46 14V146H194V14',I,6)+l('M48 46H192',B,4)+g(r(78,39,66,66,P,`rx="8" stroke="${B}" stroke-width="4"`)+l('M92 56l12 10M122 80l8 8',B,3),mv(k=>`0 ${2.5*sin(TAU*k)}`,3))+t(218,42,'10%')+t(218,84,'90%')],
+['에너지와 열','끓는점','산꼭대기 밥은 왜 설익을까?','기압이 낮으면 물이 더 낮은 온도에서 끓기 때문이에요.',['물이 끓으려면 물속 증기가 바깥 공기의 압력을 이기고 거품이 돼야 해요. 높은 산은 공기가 옅어 그 문턱이 낮아요. 에베레스트 정상에서는 약 70도에 끓어요. 아무리 불을 세게 해도 물은 더 뜨거워지지 않아요.','압력솥은 반대로 이용해요. 압력을 높여 물이 약 120도까지 올라간 뒤에야 끓게 하니 음식이 빨리 익어요. 끓는점 100도는 바다 높이에서의 값이에요.'],'집에서 파스타를 삶을 때 물이 끓기 시작하면 불을 줄여 보세요. 계속 끓기만 하면 온도는 같아요.',p('M0 160L92 34l30 40 22-22 96 108z',S1)+p('M92 34l-18 25 14 6 8-8 12 6z',P)+[[92,20,'약 70도'],[206,118,'100도']].map(([x,y,s])=>r(x-17,y-8,34,20,R,'rx="3"')+l(`M${x-23} ${y-3}h46`,I,3)+t(x+(x<120?52:0),y+(x<120?6:32),s)+rep(4,i=>c(x-10+i*7,y,3,B,'',an('cy',k=>y-8-18*((k+i/4)%1),1.4,16)+an('opacity',k=>1-((k+i/4)%1),1.4,16)))).join('')],
+['에너지와 열','영구기관','영원히 도는 기계는 왜 못 만들까?','에너지를 공짜로 만들 수도, 새는 열을 완전히 막을 수도 없어서예요.',['구슬 달린 바퀴, 자석 수레, 스스로 물을 퍼 올리는 물레방아. 수백 년 동안 수많은 설계가 나왔지만 모두 멈췄어요. 어딘가에서 마찰로 열이 새고, 채워 줄 에너지는 저절로 생기지 않아요.','그래서 미국 특허청은 이런 발명에는 실제로 작동하는 모형을 요구할 수 있어요. 실패만은 아니었어요. 왜 안 되는지 따지는 과정에서 열역학이 단단해졌어요.'],'“무한 동력” 영상을 보면 숨은 전지나 바람, 편집된 끝부분을 찾아보세요.',l('M120 80L92 150M120 80L148 150M80 150H160',I,6)+g(c(120,76,54,'none',`stroke="${B}" stroke-width="7"`)+rep(8,i=>g(l('M120 76V28',B,3)+c(128,34,7,R),'',`transform="rotate(${i*45} 120 76)"`)),mv(k=>`${330*(1-(1-cl(k*1.25))**3)} 120 76`,6,'rotate'))+c(120,76,7)],
+['소리와 파동','음파','우주에서는 왜 비명이 안 들릴까?','소리는 물질의 떨림이라, 떨릴 것이 없으면 전해지지 않아요.',['소리는 공기 알갱이가 앞뒤로 떨며 옆 알갱이를 미는 일이 이어지는 거예요. 알갱이 자체가 날아오는 것이 아니라 떨림만 건너와요. 거의 진공인 우주에는 밀어 줄 알갱이가 없어요.','공기 속에서는 1초에 약 340m, 물속에서는 약 1500m, 쇠에서는 약 5000m를 가요. 빽빽하고 단단할수록 떨림이 잘 전해져요. 그래서 영화 속 우주 폭발음은 연출이에요.'],'번개가 번쩍한 뒤 천둥까지 초를 세어 3으로 나눠 보세요. 대략 몇 km 떨어졌는지 나와요. 들릴 만큼 가까우면 실내로 피하세요.',p('M10 62h16l22-20v76l-22-20H10z',R)+rep(17,i=>l(`M${64+i*10} 40V120`,i==8?R:B,i==8?5:3,'',mv(k=>`${7*sin(TAU*(k-i/8))} 0`,1.8)))],
+['소리와 파동','도플러 효과','구급차가 지나가면 왜 소리가 낮아질까?','다가올 때는 음파가 촘촘히, 멀어질 때는 길게 늘어져 도착해요.',['사이렌은 계속 같은 음을 내요. 하지만 차가 다가오면서 소리를 내면 물결 사이가 좁아져 높게 들리고, 지나간 뒤에는 벌어져 낮게 들려요. 이것이 도플러 효과예요.','야구 구속을 재는 스피드건, 몸속 피의 흐름을 보는 초음파, 멀어지는 은하의 속도 측정까지 같은 원리를 써요.'],'도로변에서 지나가는 차 소리에 귀 기울여 보세요. “위이잉” 하다 “우우웅”으로 떨어지는 순간이 있어요.',g(rep(5,i=>c(148-i*17,82,10+i*22,'none',`stroke="${B}" stroke-width="3" opacity="${1-i*.17}"`))+r(132,68,44,24,P,`rx="4" stroke="${I}" stroke-width="4"`)+l('M150 74v12M144 80h12',R,4)+r(148,60,12,8,R)+c(142,94,6)+c(167,94,6),mv(k=>`${-70+110*k} 0`,4))],
+['소리와 파동','공명','작은 힘으로 그네를 높이는 비결은?','그네가 원래 흔들리는 박자에 맞춰 밀면 힘이 차곡차곡 쌓여요.',['물체마다 잘 흔들리는 고유한 박자가 있어요. 그 박자에 맞춰 밀면 작은 힘도 쌓여 크게 흔들려요. 이것을 공명이라고 해요. 기타 울림통, 라디오 주파수 맞추기, 병원 MRI가 모두 이 원리를 써요.','1940년 무너진 미국 타코마 다리가 공명의 예로 자주 나오지만, 정확히는 바람과 다리의 비틀림이 서로를 키운 플러터 현상으로 설명해요.'],'병 입구에 대고 “부” 하고 불어 보세요. 물을 채우면 고유한 박자가 빨라져 음이 높아져요.',l('M70 10H170M78 10L60 150M162 10L180 150',I,6)+g(l('M108 10V108M132 10V108',I,3)+r(100,106,40,7,B)+man(120,100,R,.8),mv(k=>`${((6+34*k)*Math.sin(TAU*4*k)).toFixed(1)} 120 10`,9,'rotate',96))],
+['소리와 파동','배음','같은 도인데 왜 악기마다 다를까?','한 음 속에 여러 높은 음이 다른 비율로 섞여 있기 때문이에요.',['줄을 튕기면 전체가 한 덩어리로만 떨지 않아요. 절반씩, 삼등분으로도 동시에 떨어요. 이렇게 섞여 나는 높은 음들을 배음이라고 해요. 귀는 가장 낮은 음으로 높이를 정하고, 배음의 비율로 음색을 느껴요.','소리가 시작되는 순간도 중요해요. 녹음에서 첫머리를 잘라 내면 피아노인지 다른 악기인지 구별하기 어려워져요.'],'기타나 고무줄의 한가운데를 살짝 댄 채 튕겨 보세요. 한 옥타브 높은 맑은 소리가 나요.',[1,2,3].map((n,j)=>{const y=34+j*46;return g(g(l(wave(24,216,0,[17,13,10][j],384/n),[R,B,I][j],5),mv(k=>`1 ${cos(TAU*k)}`,[1.8,.9,.6][j],'scale',24)),'',`transform="translate(0 ${y})"`)+c(22,y,5)+c(218,y,5)}).join('')],
+['빛','빛의 분산','무지개 끝에는 왜 닿을 수 없을까?','무지개는 물건이 아니라, 내 눈을 기준으로 생기는 각도예요.',['햇빛은 물방울에 들어가 꺾이고, 안에서 반사된 뒤 다시 꺾여 나와요. 색마다 꺾이는 정도가 달라 빛이 펼쳐져요. 붉은빛은 약 42도 방향에서 가장 밝게 보여요.','그래서 다가가면 무지개도 물러나요. 옆 사람도 엄밀히는 다른 물방울이 만든 다른 무지개를 봐요. 원래는 둥근 고리인데 땅에 가려 반원으로 보이고, 비행기에서는 고리 전체가 보일 때도 있어요.'],'맑은 날 해를 등지고 분무기로 물을 뿌려 보세요. 내 그림자 머리 둘레에 무지개가 떠요.',['#e63c24','#ff9a2e','#ffcf33','#3fae5a','#2f7df0','#6a4bd0'].map((f,i)=>l(`M${26+i*9} 138a${94-i*9} ${94-i*9} 0 0 1 ${188-i*18} 0`,f,9)).join('')+l('M0 142H240',I,4)+man(120,132,I,.75)+rep(12,i=>c(14+(i*61)%216,0,2.5,B,'',an('cy',k=>-6+146*((k+i*.27)%1),2.2,30)))],
+['빛','굴절','물속 빨대는 왜 꺾여 보일까?','빛이 물속에서 느려지며 방향을 바꾸기 때문이에요.',['빛은 물속에서 진공의 약 4분의 3 속도로 가요. 비스듬히 넘어가면 한쪽부터 느려져 길이 꺾여요. 단단한 길을 달리던 수레가 비스듬히 모래밭에 들어가면 방향이 틀어지는 것과 닮았어요.','뇌는 빛이 곧게 왔다고 여기니 빨대가 엉뚱한 곳에 있어 보여요. 수영장이 실제보다 얕아 보이는 것도 같은 이유라 조심해야 해요. 안경과 카메라 렌즈는 이 꺾임을 일부러 써요.'],'빈 그릇 바닥에 동전을 놓고 가장자리에 가려 안 보일 때까지 물러난 뒤, 물을 부어 보세요. 동전이 떠올라요.',r(74,64,92,82,B,'opacity=".28"')+l('M72 24V146H168V24',I,6)+l('M74 64H166',B,4)+l('M158 4L128 64',R,9)+l('M120 64L100 138',R,9)+l('M128 64L88 144',R,2,'stroke-dasharray="4 6" opacity=".6"')],
+['빛','반사','거울은 왜 좌우만 바꿀까?','사실 좌우를 바꾸지 않아요. 앞뒤를 바꿔요.',['거울 앞에서 오른손을 들면 거울 속 오른편의 손이 올라가요. 위는 위, 오른쪽은 오른쪽 그대로예요. 바뀐 것은 앞을 향한 코가 나를 향한다는 점, 즉 거울 면에 수직인 방향이에요.','우리는 거울 속 나를 “돌아서서 마주 본 사람”으로 상상하기 때문에 좌우가 바뀌었다고 느껴요. 글자가 뒤집혀 보이는 까닭도 종이를 거울 쪽으로 돌릴 때 우리가 좌우로 돌렸기 때문이에요.'],'투명한 비닐에 글자를 써서 돌리지 말고 그대로 거울에 비춰 보세요. 거울 속 글자도 똑바로 읽혀요.',l('M120 10V150',B,7)+rep(7,i=>l(`M124 ${22+i*20}l9-9`,S1,3))+g(c(56,46,16,I)+p('M36 122V84q0-18 20-18t20 18v38z',I)+p('M70 42l12 5-12 5z',I)+arw(78,92,28,R),mv(k=>`${6*sin(TAU*k)} 0`,4))+g(c(184,46,16,S1)+p('M164 122V84q0-18 20-18t20 18v38z',S1)+p('M170 42l-12 5 12 5z',S1)+arw(162,92,28,R,180),mv(k=>`${-6*sin(TAU*k)} 0`,4))+t(120,158,'')],
+['빛','간섭','비눗방울 색은 어디서 올까?','물감이 아니라, 얇은 막의 앞뒤에서 튕긴 빛이 서로 겹쳐 생겨요.',['비누막의 바깥 면과 안쪽 면에서 각각 빛이 튕겨 나와요. 두 물결의 마루끼리 만나면 밝아지고, 마루와 골이 만나면 지워져요. 막의 두께에 따라 살아남는 색이 달라져요.','물이 아래로 흘러 막이 얇아지면 색도 계속 바뀌어요. 터지기 직전 맨 위가 검게 보이는 때가 있는데, 너무 얇아져 모든 색이 지워진 거예요. 기름막과 공작 깃털의 빛깔도 비슷한 원리예요.'],'고리에 비누막을 만들어 세워 두고 기다려 보세요. 색 띠가 천천히 아래로 내려가요.',[[96,84,56,0],[186,50,28,1]].map(([x,y,q,j])=>g(c(x,y,q,B,'opacity=".12"')+['#ff6fae','#ffcf33','#45c9b0','#5a8bff'].map((f,i)=>l(`M${x-q*(.9-i*.13)} ${y-q*.1}a${q*(.9-i*.13)} ${q*(.9-i*.13)} 0 0 0 ${q*(.9-i*.13)*1.5} ${q*(.72-i*.1)}`,f,q*.1)).join('')+c(x,y,q,'none',`stroke="${B}" stroke-width="3"`)+l(`M${x+q*.3} ${y-q*.7}q${q*.3} ${q*.15} ${q*.4} ${q*.45}`,P,q*.12),mv(k=>`${4*cos(TAU*k+j)} ${6*sin(TAU*k+j*2)}`,5))).join('')],
+['전기와 자기','정전기','겨울엔 왜 손끝이 따끔할까?','몸에 쌓인 전하가 한꺼번에 튀어 나가기 때문이에요.',['서로 다른 물질이 닿았다 떨어지면 전자가 한쪽으로 옮겨 가요. 여름에는 습기가 전하를 조금씩 흘려보내지만, 건조한 겨울에는 몸에 쌓여요. 문손잡이에 손이 가까워지면 공기를 뚫고 튀어요.','전압은 수천 볼트가 넘지만 흐르는 양이 아주 적고 순식간이라 따끔하고 말아요. 번개는 같은 일이 구름 크기로 벌어진 것이에요.'],'문손잡이를 잡기 전에 열쇠 같은 금속을 쥐고 먼저 대 보세요. 불꽃이 열쇠에서 튀어 덜 아파요.',c(196,80,22,Y)+r(210,30,30,100,S1)+c(196,80,8,I)+p('M0 104V60q44-12 74-4l58 12q14 4 12 12-2 6-14 5l-36-4 2 12q-4 16-24 14z','#f2b48c')+g(l('M148 80l8-8 4 12 8-10 4 6',R,4),an('opacity',k=>k>.6&&k<.95?(Math.round(k*24)%2?1:.3):0,2.4))+rep(6,i=>g(c(20+i*20,82+(i%2)*10-i*2,7,B)+l(`M${16+i*20} ${82+(i%2)*10-i*2}h8`,'#fff',2)))],
+['전기와 자기','전류','스위치를 켜면 왜 바로 불이 들어올까?','전자는 느리지만, 밀라는 신호가 거의 빛처럼 빠르게 전해져요.',['전선 속 전자는 한 방향으로 1초에 겨우 1mm도 못 가는 경우가 많아요. 그런데 전선은 이미 전자로 가득 차 있어요. 물이 꽉 찬 호스의 꼭지를 틀면 반대쪽에서 바로 물이 나오는 것과 비슷해요.','실제로는 전기장이 전선을 따라 순식간에 퍼지며 모든 곳의 전자를 거의 동시에 움직이게 해요. 가정용 교류에서는 전자가 앞으로 가지도 않고 제자리에서 1초에 60번 왔다 갔다 해요.'],'구슬 여러 개를 줄지어 붙여 놓고 한쪽을 톡 쳐 보세요. 가운데는 가만히 있는데 끝 구슬이 바로 튀어요.',r(10,92,170,26,S1,'rx="13"')+rep(9,i=>c(24+i*18,105,7,B,'',an('cx',k=>24+i*18+(k<.3?0:9*(k-.3)/.7),3)))+l('M180 105h16V86',I,5)+c(196,56,26,Y,'',an('opacity',k=>k<.32?.2:1,3))+c(196,56,26,'none',`stroke="${I}" stroke-width="4"`)+l('M188 78V60l8 8 8-8v18',I,3)+r(186,80,20,12)+g(p('M0 84l12-8v16z',R)+l('M-16 84H2',R,4),mv(k=>`${k<.24?14:k<.32?14+150*(k-.24)/.08:164} -10`,3))+t(92,144,'신호는 순식간, 전자는 느릿느릿')],
+['전기와 자기','자성','자석은 왜 쇠를 끌어당길까?','원자 하나하나가 작은 자석이고, 그 방향이 줄을 맞추기 때문이에요.',['전자는 저마다 아주 작은 자석 같은 성질을 가져요. 대부분의 물질에서는 서로 지워지지만, 철에서는 이웃끼리 방향을 맞춰 무리를 이뤄요. 평소에는 무리마다 방향이 제각각이라 쇠못은 자석이 아니에요.','자석을 대면 무리들이 한쪽으로 정렬해 쇠못도 잠시 자석이 되고 서로 붙어요. 자석을 반으로 잘라도 N극과 S극은 갈라지지 않고, 작은 자석 두 개가 돼요.'],'쇠 클립을 자석에 여러 번 한 방향으로 문질러 보세요. 다른 클립을 살짝 끌어당겨요. 카드나 시계는 멀리 두세요.',r(8,48,58,64,R)+t(37,86,'N','#fff',22)+g(r(104,40,128,80,S1,'rx="6"')+rep(15,i=>{const x=122+(i%5)*23,y=58+(i/5|0)*22,a=(i*137)%360-180;return g(g(l('M-8 0H8m-5-4 5 4-5 4',B,3),mv(k=>`${(a*(1-cl(k*2.4))).toFixed(1)}`,4,'rotate')),'',`transform="translate(${x} ${y})"`)}),mv(k=>`${-34*cl((k-.35)*4)} 0`,4))],
+['전기와 자기','전자기 유도','발전소는 전기를 어떻게 만들까?','코일 곁에서 자석을 움직이면 전기가 흘러요.',['1831년 패러데이는 자석이 가만히 있을 때는 아무 일도 없고, 움직일 때만 전류가 흐른다는 것을 알아냈어요. 자기장의 변화가 전기를 밀어내는 거예요.','화력, 원자력, 수력, 풍력 발전은 자석과 코일을 돌리는 방법만 달라요. 끓인 물의 증기냐, 떨어지는 물이냐, 바람이냐의 차이예요. 태양광 패널은 돌리는 부분이 없는 예외예요. 휴대폰 무선 충전도 유도를 써요.'],'교통카드에는 전지가 없어요. 단말기의 변하는 자기장이 카드 속 코일에 전기를 만들어요.',l('M150 96V136H206V112',I,4)+l('M82 96V148H214V112',I,4)+c(208,86,22,Y,'',an('opacity',k=>(.12+.88*Math.abs(cos(TAU*k))).toFixed(2),3))+c(208,86,22,'none',`stroke="${I}" stroke-width="4"`)+g(r(76,56,34,26,R)+r(110,56,34,26,B)+t(93,74,'N','#fff',15)+t(127,74,'S','#fff',15),mv(k=>`${46*sin(TAU*k)} 0`,3))+rep(5,i=>el(84+i*16,70,9,30,'none',`stroke="${I}" stroke-width="4" opacity=".85"`))],
+['상대성과 양자','시간 지연','시간은 누구에게나 똑같이 흐를까?','아니요. 빠르게 움직이거나 중력이 셀수록 느리게 흘러요.',['아인슈타인은 빛의 속도가 누구에게나 같다는 사실에서 출발했어요. 그러려면 시간과 공간이 늘었다 줄었다 해야 해요. 상상이 아니라 정밀한 시계로 확인된 일이에요.','GPS 위성의 시계는 빨리 움직여 하루 약 7마이크로초 느려지고, 중력이 약해 약 45마이크로초 빨라져요. 합치면 하루 약 38마이크로초 빨라요. 보정하지 않으면 위치가 하루 10km쯤씩 어긋날 수 있어요.'],'지도 앱을 켤 때마다 상대성이론을 쓰는 셈이에요. 머리는 발보다 아주 조금 더 빨리 늙어요.',face(64,68,40,4,B)+face(176,68,40,6.4,R)+t(64,132,'중력이 약한 곳')+t(176,132,'중력이 센 곳')+t(120,154,'차이는 크게 과장한 그림이에요',I,11)],
+['상대성과 양자','질량과 에너지','E=mc²은 무슨 뜻일까?','질량은 엄청나게 압축된 에너지라는 뜻이에요.',['E는 에너지, m은 질량, c는 빛의 속도예요. c가 워낙 큰 수인데 두 번 곱하니, 1g만 전부 에너지로 바꿔도 약 2500만 kWh가 나와요. 수천 가구가 1년 동안 쓰는 전기예요.','원자력 발전에서도 질량의 0.1% 남짓만 에너지로 바뀌어요. 거꾸로 에너지도 무게를 가져요. 뜨거운 커피는 식은 커피보다 잴 수 없을 만큼 조금 더 무거워요.'],'클립 하나가 약 1g이에요. 손에 올리고 그 안에 잠든 에너지를 상상해 보세요.',g(rep(12,i=>l('M120 36V6',i%2?R:Y,8,`transform="rotate(${i*30} 120 76)"`)),mv(k=>{const s=(.75+.3*sin(Math.PI*k)).toFixed(3);return `${s} ${s}`},2.4,'scale')).replace('<g >','<g transform="translate(120 76)"><g>').replace(/rotate\((\d+) 120 76\)/g,'translate(-120 -76) rotate($1 120 76)')+'</g>'+c(120,76,34,B)+t(120,82,'1g','#fff',18)+t(120,156,'2500만 kWh',I,14)],
+['상대성과 양자','원자의 구조','원자는 텅 비었는데 왜 벽을 못 뚫을까?','전자들이 같은 자리를 함께 차지하지 못하고 서로 밀어내서예요.',['원자가 야구장만 하다면 원자핵은 한가운데 놓인 작은 구슬쯤이에요. 나머지는 전자가 구름처럼 퍼져 있는 공간이라, 비었다기보다 전자 구름으로 차 있다고 보는 편이 맞아요.','손이 벽에 닿으면 두 전자 구름이 겹치려 해요. 그런데 전자는 같은 상태에 함께 있을 수 없어요. 파울리 배타 원리예요. 전기적인 힘까지 더해져 강하게 버텨요. 의자에 앉은 지금도 그 반발력이 나를 받쳐요.'],'책상을 손가락으로 눌러 보세요. 손끝이 느끼는 단단함이 전자들의 버티기예요.',[[76,B,1],[164,R,-1]].map(([x,f,s])=>g(c(x,76,48,f,'opacity=".16"')+c(x,76,34,f,'opacity=".18"')+rep(16,i=>c(x+(14+(i*13)%32)*cos(i*2.4),76+(14+(i*13)%32)*sin(i*2.4),2.6,f))+c(x,76,3.5,I),mv(k=>`${s*(-14+18*sin(Math.PI*k))} 0`,3))).join('')+t(120,150,'겹치려 하면 밀려나요')],
+['상대성과 양자','이중 슬릿','빛은 파동일까, 알갱이일까?','둘 다 아니면서, 재는 방법에 따라 둘 다처럼 보여요.',['좁은 틈 두 개에 빛을 보내면 물결처럼 겹쳐 줄무늬가 생겨요. 빛을 아주 약하게 해 알갱이 하나씩 보내면 화면에는 점이 하나씩 찍혀요. 그런데 점이 쌓이면 다시 줄무늬가 나타나요.','전자도, 커다란 분자도 똑같아요. 어느 틈을 지났는지 알아내면 줄무늬는 사라져요. 물리학자 파인만은 이 실험에 양자역학의 유일한 수수께끼가 담겨 있다고 했어요.'],'손가락 두 개를 거의 붙이고 그 틈으로 밝은 전등을 보세요. 가는 어두운 줄이 보여요. 태양은 보지 마세요.',c(18,80,8,R)+l('M80 10V60M80 72V88M80 100V150',I,7)+rep(4,i=>l(`M${92+i*18} ${66-10-i*7}q${8+i*3} ${10+i*7} 0 ${20+i*14}M${92+i*18} ${94-10-i*7}q${8+i*3} ${10+i*7} 0 ${20+i*14}`,S1,2.5))+r(188,10,40,140,S1,'opacity=".45"')+rep(80,i=>{const b=[0,1,-1,2,-2,0,1,-1][i%8],y=80+b*27+((i*37)%13-6);return c(192+(i*23)%33,y,2.2,B,'',an('opacity',k=>k*80>i?1:0,7,40))})],
+['상대성과 양자','중첩','슈뢰딩거의 고양이는 무슨 이야기일까?','양자 세계의 이상함을 일상 크기로 키워 보여 준 상상 속 이야기예요.',['양자역학에서 입자는 재기 전까지 여러 상태가 겹쳐 있다고 기술해요. 1935년 슈뢰딩거는 상자 속 고양이의 운명을 원자 하나에 연결하면, 고양이도 두 상태가 겹친 것이냐고 물었어요. 실제 실험이 아니라 이론의 해석을 꼬집은 비유예요.','큰 물체는 주변 공기나 빛과 끊임없이 부딪혀 겹침이 순식간에 풀려요. 그래도 재는 순간 무슨 일이 일어나는지는 지금도 해석이 갈려요. 양자컴퓨터는 이 겹침을 계산에 써요.'],'버스에서 시작해 여기까지 왔어요. 가장 이상했던 조각 하나를 골라 친구에게 설명해 보세요.',p('M46 66h148v82H46z',Y)+p('M46 66L24 44h70l26 22zM194 66l22-22h-70l-26 22z',Y,`stroke="${I}" stroke-width="3"`)+r(46,66,148,82,'none',`stroke="${I}" stroke-width="4"`)+[[96,B,0],[144,R,.5]].map(([x,f,o])=>g(p(`M${x-20} 140V104l0-20 12 9h16l12-9v56z`,f)+(o?l(`M${x-11} 106h7M${x+4} 106h7`,'#fff',3):c(x-8,106,3.2,'#fff')+c(x+8,106,3.2,'#fff'))+l(`M${x-4} 115q4 4 8 0`,'#fff',2.5),an('opacity',k=>(.6+.4*cos(TAU*(k+o))).toFixed(2),4))).join('')]
+];
+function el(x,y,a,b,f,e=''){return `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${f}" ${e}/>`}
+const $=i=>document.getElementById(i),K='daily-physics-v1',D0=new Date(2026,11,24),WD='일월화수목금토';
+const day=()=>{const n=new Date();return Math.round((new Date(n.getFullYear(),n.getMonth(),n.getDate())-D0)/864e5)};
+const dt=i=>new Date(2026,11,24+i),at=i=>`${dt(i).getMonth()+1}월 ${dt(i).getDate()}일`;
+let S={read:{},note:{},peek:{}},cur=0;
+const calm=matchMedia('(prefers-reduced-motion:reduce)');
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+const isOpen=i=>i<=day()||S.peek[i];
+const home=()=>{const d=day();if(d<30)return Math.max(0,d);const u=D.findIndex((_,i)=>!S.read[i]);return u<0?0:u};
+function draw(){
+ const [f,n,q,k,ps,ty,pic]=D[cur],o=isOpen(cur);
+ $('meta').textContent=`${at(cur)} ${WD[dt(cur).getDay()]}요일, ${cur+1}번째 조각 · ${f}`;
+ $('q').textContent=q;$('law').textContent=n;$('pic').innerHTML=`<svg viewBox="0 0 240 160" role="img" aria-label="${n} 그림">${pic}</svg>`;
+ if(calm.matches){const s=$('pic').firstChild;s.pauseAnimations();s.setCurrentTime(1.2)}
+ $('open').hidden=!o;$('shut').hidden=!!o;$('when').textContent=`${at(cur)}에 열려요. 그림을 보며 답을 짐작해 보세요.`;
+ $('key').textContent=k;$('txt').innerHTML=ps.map(x=>`<p>${x}</p>`).join('');
+ $('try').innerHTML=`<b>직접 해 보기</b> ${ty}`;
+ $('note').value=S.note[cur]||'';$('prev').disabled=!cur;$('next').disabled=cur==29;list();
+}
+function list(){
+ $('cnt').textContent=`${Object.keys(S.read).length} / 30 읽음`;
+ $('done').setAttribute('aria-pressed',!!S.read[cur]);$('done').textContent=S.read[cur]?'읽음 표시됨':'다 읽었어요';
+ $('grid').innerHTML=D.map((d,i)=>`<button data-i="${i}" class="${isOpen(i)?'':'lock'}" aria-current="${i==cur}"><b>${i+1}</b><span>${isOpen(i)?d[2]:d[1]}</span><small>${at(i)}${S.read[i]?' ✓ 읽음':''}</small></button>`).join('');
+}
+function go(i){cur=Math.min(29,Math.max(0,i));draw();scrollTo({top:0})}
+$('grid').onclick=e=>{const b=e.target.closest('button');if(b)go(+b.dataset.i)};
+$('prev').onclick=()=>go(cur-1);$('next').onclick=()=>go(cur+1);$('now').onclick=()=>go(home());
+$('peek').onclick=()=>{S.peek[cur]=1;save();draw()};
+$('done').onclick=()=>{if(S.read[cur])delete S.read[cur];else S.read[cur]=1;save();list()};
+$('note').oninput=e=>{S.note[cur]=e.target.value;save()};
+let last=day();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&day()!=last){last=day();go(home())}});
+const start=d=>{try{S={...S,...JSON.parse(localStorage.getItem(K)||'{}')}}catch(e){}
+ if(d&&d.S)S={...S,...d.S};cur=d&&d.cur!=null?d.cur:home();draw()};
+const h=window.claude?.hot;h?.snapshot?.(()=>({S,cur}));
+if(h?.ready)h.ready(start);else start(h?.data??{});
+}</script><footer style="text-align:center;padding-bottom:24px"><a href="../" style="display:inline-block;padding:12px 16px;color:inherit;font:600 15px/1.4 'IBM Plex Sans KR',system-ui,sans-serif">하루 한 조각 목록</a></footer></body></html>

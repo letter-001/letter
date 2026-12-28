@@ -24,3 +24,17 @@ Claude AI를 이용해서 만들었습니다.
 - 백업 파일에는 복약 기록이 그대로 들어 있으니 여기에 올리지 마세요.
 - 복약 알림은 앱이 열려 있을 때만 뜹니다.
 - 약 목록은 건강보험심사평가원 「ATC코드 매핑 목록」(2026.7.31 기준, 공공데이터포털)에서 정신건강의학과 쪽 약만 골라 넣은 것입니다. 용량이나 복용법은 병원, 약국 안내를 따라주세요.
+
+## daily
+
+하루에 하나씩 열리는 읽을거리 모음입니다. 복약일지와는 별개입니다.
+https://letter-001.github.io/letter/daily/
+
+- `daily/knowledge` : 상식
+- `daily/space` : 천문학
+- `daily/physics` : 물리
+- `daily/python` : 파이썬
+
+읽음 표시와 메모도 쓰는 기기의 브라우저에만 저장됩니다.
+
+파이썬 실행기는 [Skulpt](https://skulpt.org)를 사용했습니다. (라이선스: `daily/python/skulpt-LICENSE`)
