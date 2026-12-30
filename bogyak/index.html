@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>복약일지</title>
+<meta name="description" content="개인 복약 기록 앱. 오늘의 약통에서 복용을 체크하고, 약을 먹은 뒤 집중력·졸림·우울감 같은 상태와 한 줄 일기를 남기면 경험치가 쌓여 레벨이 오른다. 주간·월간·연간 통계 차트, ADHD·항우울제·항불안제 등 분류별 약 검색, 처방전 사진 보관, 복약 알림, JSON 백업을 제공한다. 노란색 머리 띠와 알약 칩으로 꾸민 모바일 우선 화면.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, tender, a little playful — a private notebook, not a hospital form
+   IDEA: the 7-day pill organizer + 약봉투 you get from the pharmacy
+   PICTURE: today's organizer — four compartments with tappable pill chips
+   COLOUR and TYPE: white ground, butter-yellow #f7e08e band and buttons, pale yellow compartments, coral only for side effects, mint for "taken"; Do Hyeon numbers + IBM Plex Sans KR
+   LAYOUT: one phone column up to 720px, sticky bottom tab bar, sheets slide up for forms */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141318);--ink:light-dark(#1d1b22,#f1eff5);--mut:light-dark(#6b6875,#a6a3b0);--line:light-dark(#ece8dc,#2d2a22);--card:light-dark(#f8f6ef,#1f1d17);--lil:light-dark(#fdf5d6,#2a2618);--main:#f7e08e;--onm:#2b2410;--mdeep:light-dark(#d9b630,#f7e08e);--mink:light-dark(#8a6a00,#f7e08e);--warn:light-dark(#e8553a,#ff7356);--mint:light-dark(#0f9a76,#3fd1a7);--blue:light-dark(#3a64d8,#86a2ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3,.num{font-family:"Do Hyeon","IBM Plex Sans KR",sans-serif;font-weight:400;margin:0;line-height:1.1}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;min-height:44px;border-radius:12px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+input,select,textarea{font-size:16px;width:100%;padding:11px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg)}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px}
+.mut{color:var(--mut);font-size:14px}
+.tag{display:inline-block;font-size:13px;padding:2px 9px;border-radius:99px;background:var(--lil);white-space:nowrap}
+.btn{padding:0 18px;font-weight:600;background:var(--card);border:1.5px solid var(--line)}
+.btn.pri{background:var(--main);color:var(--onm);border-color:transparent}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--main);color:var(--onm);padding:calc(env(safe-area-inset-top) + 18px) 0 22px}
+.top .wrap{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.top h1{font-size:36px}
+.top small{display:block;font-size:13px;opacity:.85;margin-top:4px}
+.lvchip{background:rgba(43,36,16,.08);border-radius:14px;padding:8px 12px;text-align:right;min-width:130px}
+.lvchip b{font-family:"Do Hyeon";font-weight:400;font-size:22px}
+.lvt{display:flex;align-items:center;gap:8px;justify-content:flex-end}.lvt svg{flex:none}
+.lvchip{cursor:pointer}
+.lvbar{height:6px;border-radius:9px;background:rgba(43,36,16,.15);margin-top:5px;overflow:hidden}
+.lvbar i{display:block;height:100%;background:var(--onm);border-radius:9px}
+#remind{background:var(--lil);border-bottom:1px solid var(--line)}
+#remind:empty{display:none}
+#remind .wrap{display:flex;gap:10px;align-items:center;justify-content:space-between;padding-block:10px}
+</style>
+<header class="top"><div class="wrap">
+  <div><h1>복약일지</h1><small id="today-lab"></small></div>
+  <div class="lvchip" id="lvchip" data-act="lv-guide" role="button" tabindex="0" aria-label="레벨 안내 열기"><b>Lv.1</b><div class="lvbar"><i style="width:0"></i></div></div>
+</div></header>
+<div id="remind"></div>
+
+<style>
+main{padding:20px 0 calc(100px + env(safe-area-inset-bottom))}
+section{margin-bottom:28px}
+.sh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:12px}
+.sh h2{font-size:26px}
+.wkh{display:flex;justify-content:space-between;align-items:center;margin:-6px 0 4px}
+.wkh b{font-size:15px}.wkh button{width:44px;font-size:22px;color:var(--mut);padding:0}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:0 0 20px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.day{display:flex;flex-direction:column;align-items:center;gap:7px;padding:6px 0;min-height:0;border-radius:14px}
+.day small{font-size:13px;color:var(--mut)}.day small.sun{color:var(--warn)}
+.day b{width:40px;height:40px;border-radius:99px;display:grid;place-items:center;font-weight:500;font-size:16px;border:2px solid var(--line)}
+.day.today b{border-color:var(--mdeep)}
+.day.on b{background:var(--main);color:var(--onm);border-color:var(--main);font-weight:700}
+.day i{width:6px;height:6px;border-radius:9px;background:transparent}.day i.full{background:var(--mint)}.day i.part{background:var(--mdeep)}
+.org{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(min-width:620px){.org{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.cell{background:var(--lil);border-radius:20px;padding:12px;min-height:160px;display:flex;flex-direction:column;gap:6px;box-shadow:inset 0 -6px 0 rgba(0,0,0,.05);border:2px solid transparent}
+.cell.done{border-color:var(--mint)}
+.cell h3{font-size:21px;display:flex;justify-content:space-between;align-items:baseline}
+.cell h3 span{font-family:"IBM Plex Sans KR";font-size:13px;color:var(--mut)}
+.mr{display:grid;grid-template-columns:34px minmax(0,1fr);gap:9px;align-items:center;padding:3px 0}
+.pic{position:relative;width:34px;height:34px}.pic svg{width:34px;height:34px;display:block}
+.mr.tk .pic::after{content:"✓";position:absolute;right:-5px;bottom:-5px;width:18px;height:18px;border-radius:99px;background:var(--mint);color:#fff;font-size:11px;display:grid;place-items:center;border:2px solid var(--lil)}
+.mr b{display:block;font-size:14px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.mr .mut{display:block;font-size:12px;line-height:1.3}
+.cell .none{font-size:13px;color:var(--mut);margin:auto 0}
+.allbtn{margin-top:auto;min-height:42px;width:100%;background:var(--bg);color:var(--ink);font-weight:700;font-size:14px;border-radius:99px;border:1.5px solid var(--line)}
+.allbtn.on{background:transparent;color:var(--mint);border-color:var(--mint)}
+.allbtn:disabled{opacity:.4;cursor:default}
+.cta{width:100%;margin-top:14px;background:var(--ink);color:var(--bg);font-size:18px;font-weight:600;min-height:56px;border-radius:16px}
+.card{background:var(--card);border-radius:18px;padding:16px}
+.lvcard{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center}
+.lvcard .hex{display:block}
+.tr-row{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 10px;border-bottom:1px solid var(--line);margin:0 -10px}
+.tr-row>b{font-size:18px}
+.tr-row span{text-align:right}.tr-row span b{display:block;font-size:16px}.tr-row small{color:var(--mut);font-size:13px;white-space:nowrap}
+.tr-row.cur{background:var(--lil);border-radius:14px}
+
+.xp{height:12px;border-radius:9px;background:var(--line);overflow:hidden;margin:8px 0 4px}
+.xp i{display:block;height:100%;background:var(--mdeep)}
+.badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.badge{font-size:13px;padding:4px 10px;border-radius:99px;border:1.5px solid var(--line);color:var(--mut)}
+.badge.got{border-color:var(--mdeep);color:var(--ink)}
+.ce{border-bottom:1px solid var(--line)}
+.ce summary,.ceh{display:grid;grid-template-columns:3.4em auto minmax(0,1fr);gap:12px;align-items:center}
+.ce summary{list-style:none;padding:12px 0;cursor:pointer;min-height:44px}.ce summary::-webkit-details-marker{display:none}
+.ce[open] summary .nt{display:none}
+.ce .t{font-family:"Do Hyeon","IBM Plex Sans KR",sans-serif;font-size:20px}
+.dots{display:flex;align-items:center;gap:5px}
+.dots>*{flex:none;width:11px}
+.dots s{width:1.5px;height:16px;background:var(--mut);opacity:.45;margin:0 3px;text-decoration:none}
+.dots i{width:11px;height:11px;border-radius:99px;background:var(--line)}
+.dots b{font-size:10px;font-weight:500;color:var(--mut);text-align:center}
+.ceh{padding-bottom:2px;font-size:12px}.ceh .mut{font-size:12px}
+.ce .nt{grid-column:2/-1;font-size:14px;line-height:1.45;color:var(--mut);white-space:normal;overflow-wrap:anywhere;margin-top:-4px}
+.ce .nt:empty{display:none}
+.ceb{padding:0 0 14px 4.1em}
+@media(max-width:380px){.ceb{padding-left:0}}
+.ent{padding:14px 0;border-bottom:1px solid var(--line)}
+.ent:last-child{border:0}
+.ent .hd{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.ent .t{font-family:"Do Hyeon";font-size:20px;white-space:nowrap}
+.sc{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.sc span{font-size:13px;padding:2px 8px;border-radius:8px;background:var(--lil);white-space:nowrap}
+.sc span.bad{background:light-dark(#ffe6df,#3a221d)}
+.note{margin:8px 0 0;font-size:15px}
+.note::before{content:"“"}.note::after{content:"”"}
+.empty{text-align:center;padding:28px 16px;border:2px dashed var(--line);border-radius:18px;color:var(--mut)}
+.empty .row{justify-content:center;margin-top:12px}
+.seg{display:flex;background:var(--card);border-radius:14px;padding:4px;gap:4px}
+.seg button{flex:1;font-weight:600;color:var(--mut);min-height:40px;border-radius:10px}
+.seg button.on{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.chips button{flex:none;min-height:38px;padding:0 14px;border-radius:99px;border:1.5px solid var(--line);font-size:14px;white-space:nowrap}
+.chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+</style>
+<main><div class="wrap" id="view"></div></main>
+
+<style>
+.fig{position:relative;min-height:240px;background:var(--card);border-radius:18px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig .gl{stroke:var(--line)}.fig .yl,.fig .xl{fill:var(--mut);font-size:11px;font-family:"IBM Plex Sans KR"}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+@media(min-width:560px){.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tile{background:var(--card);border-radius:16px;padding:12px 14px}
+.tile .num{font-size:clamp(26px,7vw,34px)}
+.bars .br{display:grid;grid-template-columns:7.5em minmax(0,1fr) 2.6em;gap:10px;align-items:center;padding:6px 0;font-size:14px}
+.bars .tr{height:14px;border-radius:9px;background:var(--line);overflow:hidden}
+.bars .tr i{display:block;height:100%;border-radius:9px}
+.bars .v{text-align:right;font-family:"Do Hyeon";font-size:17px}
+.pnav{display:flex;align-items:center;justify-content:space-between;margin:12px 0}
+.pnav button{width:44px;font-size:20px;background:var(--card)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;margin:10px 0 8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:9px;margin-right:5px}
+.swipe{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-bottom:1px solid var(--line);overscroll-behavior-x:contain}
+.swipe::-webkit-scrollbar{display:none}
+.swipe>.med{flex:0 0 100%;scroll-snap-align:start;cursor:pointer}
+.acts{flex:0 0 152px;display:flex;scroll-snap-align:end}
+.acts button{flex:1;border-radius:0;font-weight:700;font-size:15px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.acts small{font-size:12px;font-weight:500;opacity:.75}
+.a-note{background:var(--main);color:var(--onm)}.a-edit{background:var(--ink);color:var(--bg)}
+.med{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;padding:14px 4px 14px 0}
+.med .sw{width:38px;height:38px}.med .sw svg{width:38px;height:38px;display:block}
+.mnote{display:block;width:100%;text-align:left;margin-top:8px;padding:8px 10px;min-height:0;background:var(--lil);border-radius:10px;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.mnote span{font-weight:600;margin-right:6px;color:var(--mink)}.mnote em{font-style:normal;color:var(--mut);margin-left:6px;font-size:13px}
+.ntag{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:99px;background:color-mix(in srgb,var(--tc) 18%,transparent);color:var(--tc);margin-right:6px;white-space:nowrap}
+.tagc{flex:none;min-height:38px;padding:0 14px;border-radius:99px;border:1.5px solid var(--tc);color:var(--tc);font-size:14px;font-weight:600}
+.chips .tagc{border-color:var(--tc);color:var(--tc)}
+.chips .tagc.on{background:var(--tc);border-color:var(--tc);color:#fff}
+.pin{background:var(--lil);border-radius:14px;padding:12px;margin-bottom:6px}
+.howto{display:block;margin-top:6px;font-size:14px;line-height:1.45;overflow-wrap:anywhere;white-space:pre-line}.med .howto b{display:inline-block;font-size:12px;color:#fff;background:#3a64d8;border-radius:99px;padding:1px 8px;margin-right:4px}
+.nt-item{padding:12px 0;border-bottom:1px solid var(--line)}.nt-item .hd{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.nt-item p{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+
+.med.off{opacity:.5}
+.med b{display:block}
+.res{padding:12px 0;border-bottom:1px solid var(--line)}
+.res .row{justify-content:space-between}
+.res a{color:var(--blue);font-size:14px}
+.rx{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--line);align-items:start}
+.rx .th{width:64px;height:64px;border-radius:12px;background:var(--lil) center/cover;display:grid;place-items:center;font-size:12px;color:var(--mut);padding:0}
+.sw-t{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0}
+.tog{width:56px;height:32px;min-height:32px;border-radius:99px;background:var(--line);position:relative;flex:none}
+.tog::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:99px;background:#fff;transition:left .2s}
+.tog.on{background:var(--mint)}.tog.on::after{left:27px}
+textarea{min-height:110px;font-size:14px;resize:vertical;max-width:100%;display:block}
+input[type=file]{max-width:100%;font-size:14px}
+.snap{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.snap .btn{min-height:36px;font-size:13px;flex:none}
+</style>
+
+<style>
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav.tabs .wrap{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+nav.tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 10px;text-decoration:none;color:var(--mut);font-size:12px;min-height:56px}
+nav.tabs a svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav.tabs a.on{color:var(--mink);font-weight:600}
+.sheet{position:fixed;inset:0;background:rgba(10,8,16,.45);z-index:10;display:flex;align-items:flex-end;justify-content:center}
+.sheet[hidden]{display:none}
+.sheet-in{background:var(--bg);width:100%;max-width:720px;max-height:92vh;overflow-y:auto;border-radius:24px 24px 0 0;padding:18px 18px calc(24px + env(safe-area-inset-bottom));animation:up .25s ease-out}
+@keyframes up{from{transform:translateY(30px);opacity:.4}}
+.sheet-in h2{font-size:26px;margin-bottom:14px}
+.fl{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
+.mrow{padding:10px 0;border-bottom:1px solid var(--line)}
+.mrow .lb{display:flex;justify-content:space-between;font-size:15px;font-weight:600;margin-bottom:6px}
+.lv5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.lv5 button{min-height:40px;font-size:17px;font-weight:600;font-family:"Do Hyeon","IBM Plex Sans KR",sans-serif;background:var(--card);border-radius:10px;padding:0 2px}
+.lv5 button.on{background:var(--warn);color:#fff}
+.mrow .lv5 button{box-shadow:inset 0 -4px 0 var(--gc)}
+.mrow .lv5 button.on{background:var(--gc);color:#fff;box-shadow:none}
+.mrow .lv5 button.on.dk{color:#2b2410}
+.slot{display:grid;grid-template-columns:auto 1fr minmax(0,9em);gap:10px;align-items:center;padding:6px 0}
+.slot input[type=checkbox]{width:22px;height:22px}
+.foot{display:flex;gap:8px;margin-top:20px}.foot .btn{flex:1}
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:20;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}
+.big img{width:100%;border-radius:14px;display:block}
+</style>
+<nav class="tabs"><div class="wrap">
+  <a href="#today" data-v="today"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="3"/><path d="M3 11h18M12 5v15"/></svg>오늘</a>
+  <a href="#log" data-v="log"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M9 10h7M9 14h7M9 18h4"/></svg>기록</a>
+  <a href="#stats" data-v="stats"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>통계</a>
+  <a href="#meds" data-v="meds"><svg viewBox="0 0 24 24"><rect x="2.5" y="8.5" width="19" height="7" rx="3.5" transform="rotate(-35 12 12)"/><path d="M9.2 8 14.8 16"/></svg>약</a>
+  <a href="#more" data-v="more"><svg viewBox="0 0 24 24"><path d="M7 3h10v18H7z"/><path d="M10 7h4M10 11h4"/></svg>처방·설정</a>
+</div></nav>
+<div class="sheet" id="sheet" hidden><div class="sheet-in" id="sheet-in" role="dialog" aria-modal="true"></div></div>
+<div id="toast" role="status"></div>
+
+<script type="application/json" id="drugdb">{"c":["한림제약(주)","명인제약(주)","에이치케이이노엔(주)","(주)한국파마","환인제약(주)","고려제약(주)","명문제약(주)","삼일제약(주)","(주)한독","한미약품(주)","유니메드제약(주)","하나제약(주)","(주)휴온스","영진약품(주)","부광약품(주)","한국애보트(주)","(주)글락소스미스클라인","(주)한독테바","(주)대웅제약","(주)한국얀센","(주)메디카코리아","광동제약(주)","비아트리스코리아(주)","동화약품(주)","(주)이든파마","(주)씨티씨바이오","(주)보령","영풍제약(주)","영일제약(주)","진양제약(주)","알리코제약(주)","주식회사제뉴원사이언스","한국휴텍스제약(주)","대원제약(주)","삼진제약(주)","지피테라퓨틱스코리아주식회사","현대약품(주)","(주)종근당","(주)바이넥스","파마사이언스코리아(주)","알보젠코리아(주)","동국제약(주)","(주)팜젠사이언스","한국코러스(주)","한국신텍스제약(주)","국제약품(주)","대화제약(주)","한국릴리(유)","(주)화이트생명과학","(주)휴비스트제약","(주)일화","풍림무약(주)","한국프라임제약(주)","(주)다산제약","(주)킵스바이오파마","(주)테라젠이텍스","대한뉴팜(주)","구주제약(주)","에이치엘비제약(주)","경동제약(주)","대우제약(주)","한화제약(주)","삼아제약(주)","한국유씨비제약(주)","태극제약(주)","일동제약(주)","한국오가논(주)","한국산도스(주)","일성아이에스(주)","(주)제뉴파마","(주)에이프로젠바이오로직스","제일약품(주)","건일제약(주)","동성제약(주)","(주)동구바이오제약","성원애드콕제약(주)","아주약품(주)","삼천당제약(주)","대웅바이오(주)","신신제약(주)","삼성제약(주)","익수제약(주)","(주)티디에스팜","위더스제약(주)","(주)라이트팜텍","건일바이오팜주식회사","한국오츠카제약(주)","동아에스티(주)","한국룬드벡(주)","(주)셀트리온제약","(주)셀비온","초당약품공업(주)","(주)시어스제약","(주)마더스제약","동광제약(주)","(주)유영제약","한국화이자제약(주)","(주)넥스팜코리아","(주)유유제약","제이더블유중외제약(주)","한올바이오파마(주)","클리니젠코리아(유)"],"r":[["포크랄시럽(포수클로랄)_(9.5g/95mL)",0,"N05CC01",3],["포크랄시럽(포수클로랄)_(0.5g/5mL)",0,"N05CC01",3],["명세핀정3밀리그램(독세핀염산염)_(3.39mg/1정)",1,"N05CM",3],["사일레노정3밀리그램(독세핀염산염)_(3.39mg/1정)",2,"N05CM",3],["파마독세핀정3밀리그램(독세핀염산염)_(3.39mg/1정)",3,"N05CM",3],["사일레노정6밀리그램(독세핀염산염)_(6.78mg/1정)",2,"N05CM",3],["명세핀정6밀리그램(독세핀염산염)_(6.78mg/1정)",1,"N05CM",3],["파마독세핀정6밀리그램(독세핀염산염)_(6.78mg/1정)",3,"N05CM",3],["루나팜정(플루니트라제팜)_(1mg/1정)",1,"N05CD03",3],["라제팜정(플루니트라제팜)_(1mg/1정)",4,"N05CD03",3],["달마돔정(플루라제팜염산염)_(15mg/1정)",5,"N05CD01",3],["졸민정0.125밀리그람(트리아졸람)_(0.125mg/1정)",1,"N05CD05",3],["트리람정0.125밀리그램(트리아졸람)_(0.125mg/1정)",4,"N05CD05",3],["졸민정0.25밀리그램(트리아졸람)_(0.25mg/1정)",1,"N05CD05",3],["트리람정0.25밀리그램(트리아졸람)_(0.25mg/1정)",4,"N05CD05",3],["졸피신정10mg(졸피뎀타르타르산염)_(10mg/1정)",1,"N05CF02",3],["졸피람정10밀리그램(졸피뎀타르타르산염)_(10mg/1정)",4,"N05CF02",3],["스틸렉스정10밀리그램(졸피뎀타르타르산염)_(10mg/1정)",6,"N05CF02",3],["파마주석산졸피뎀정(졸피뎀타르타르산염)_(10mg/1정)",3,"N05CF02",3],["산도스졸피뎀정10mg(주석산졸피뎀)_(10mg/1정)",7,"N05CF02",3],["졸피움정(졸피뎀타르타르산염)_(10mg/1정)",5,"N05CF02",3],["스틸녹스정10밀리그램(졸피뎀타르타르산염)_(10mg/1정)",8,"N05CF02",3],["졸피드정10밀리그램(졸피뎀타르타르산염)_(10mg/1정)",9,"N05CF02",3],["스립정10밀리그램(졸피뎀타르타르산염)_(10mg/1정)",10,"N05CF02",3],["졸피원정10밀리그램(졸피뎀타르타르산염)_(10mg/1정)",11,"N05CF02",3],["졸피신정5mg(졸피뎀타르타르산염)_(5mg/1정)",1,"N05CF02",3],["졸피드정5밀리그램(졸피뎀타르타르산염)_(5mg/1정)",9,"N05CF02",3],["스립정5밀리그램(졸피뎀타르타르산염)_(5mg/1정)",10,"N05CF02",3],["스틸녹스CR정6.25밀리그램(졸피뎀타르타르산염)_(6.25mg/1정)",8,"N05CF02",3],["스틸녹스CR정12.5밀리그램(졸피뎀타르타르산염)_(12.5mg/1정)",8,"N05CF02",3],["조스정1밀리그램(에스조피클론)_(1mg/1정)",1,"N05CF04",3],["조피스타정1밀리그램(에스조피클론)_(1mg/1정)",12,"N05CF04",3],["영진조피클론정2밀리그램(에스조피클론)_(2mg/1정)",13,"N05CF04",3],["조스정2밀리그램(에스조피클론)_(2mg/1정)",1,"N05CF04",3],["조피스타정2밀리그램(에스조피클론)_(2mg/1정)",12,"N05CF04",3],["영진조피클론정3밀리그램(에스조피클론)_(3mg/1정)",13,"N05CF04",3],["조스정3밀리그램(에스조피클론)_(3mg/1정)",1,"N05CF04",3],["조피스타정3밀리그램(에스조피클론)_(3mg/1정)",12,"N05CF04",3],["잘레딥캡슐5밀리그램(잘레플론)_(5mg/1캡슐)",14,"N05CF03",3],["잘레딥캡슐10밀리그램(잘레플론)_(10mg/1캡슐)",14,"N05CF03",3],["디발프로서방정250밀리그램(디발프로엑스나트륨)_(0.26905g/1정)",3,"N03AG01",4],["데파코트서방정250mg(디발프로엑스나트륨)_(0.2691g/1정)",15,"N03AG01",4],["디발프로서방정500밀리그램(디발프로엑스나트륨)_(0.5381g/1정)",3,"N03AG01",4],["데파코트서방정500㎎(디발프로엑스나트륨)_(0.5381g/1정)",15,"N03AG01",4],["데파코트스프링클캅셀(디발프로엑스나트륨입자)_(0.2263g/1캡슐)",15,"N03AG01",4],["라모스탈정100밀리그램(라모트리진)_(0.1g/1정)",1,"N03AX09",4],["라비시틴정100밀리그람(라모트리진)_(0.1g/1정)",0,"N03AX09",4],["라모티진정100밀리그램(라모트리진)_(0.1g/1정)",14,"N03AX09",4],["라믹탈정100밀리그램(라모트리진)_(0.1g/1정)",16,"N03AX09",4],["테바라모트리진츄어블정100밀리그램_(0.1g/1정)",17,"N03AX09",4],["라미아트정100밀리그램(라모트리진)_(0.1g/1정)",18,"N03AX09",4],["라비시틴정25밀리그램(라모트리진)_(25mg/1정)",0,"N03AX09",4],["라모티진정25밀리그램(라모트리진)_(25mg/1정)",14,"N03AX09",4],["테바라모트리진츄어블정25밀리그램_(25mg/1정)",17,"N03AX09",4],["라믹탈정25밀리그램(라모트리진)_(25mg/1정)",16,"N03AX09",4],["라미아트정25밀리그램(라모트리진)_(25mg/1정)",18,"N03AX09",4],["라모스탈정50밀리그램(라모트리진)_(50mg/1정)",1,"N03AX09",4],["라비시틴정50밀리그램(라모트리진)_(50mg/1정)",0,"N03AX09",4],["라모티진정50밀리그램(라모트리진)_(50mg/1정)",14,"N03AX09",4],["라믹탈정50밀리그램(라모트리진)_(50mg/1정)",16,"N03AX09",4],["테바라모트리진츄어블정50밀리그램_(50mg/1정)",17,"N03AX09",4],["라미아트정50밀리그램(라모트리진)_(50mg/1정)",18,"N03AX09",4],["라믹탈츄어블정5밀리그램(라모트리진)_(5mg/1정)",16,"N03AX09",4],["오르필시럽(발프로산나트륨)_(9g/150mL)",14,"N03AG01",4],["오르필서방정150밀리그램(발프로산나트륨)_(0.15g/1정)",14,"N03AG01",4],["바렙톨서방정(발프로산나트륨)_(0.3g/1정)",4,"N03AG01",4],["데파킨크로노정300밀리그램_(발프로산나트륨, 0.3g/1정)",8,"N03AG01",4],["오르필서방정300밀리그램(발프로산나트륨)_(0.3g/1정)",14,"N03AG01",4],["데파킨크로노정500밀리그램_(발프로산나트륨, 0.5g/1정)",8,"N03AG01",4],["오르필서방정600밀리그램(발프로산나트륨)_(0.6g/1정)",14,"N03AG01",4],["프로막정500밀리그람(발프로산마그네슘)_(0.5g/1정)",1,"N03AG01",4],["프로막정200밀리그람(발프로산마그네슘)_(0.2g/1정)",1,"N03AG01",4],["프로막정300밀리그램(발프로산마그네슘)_(0.3g/1정)",1,"N03AG01",4],["메디키넷리타드캡슐10mg(메틸페니데이트염산염)_(10mg/1캡슐)",1,"N06BA04",0],["페로스핀정10밀리그램(메틸페니데이트염산염)_(10mg/1정)",1,"N06BA04",0],["페니드정10밀리그램(메틸페니데이트염산염)_(10mg/1정)",4,"N06BA04",0],["메디키넷리타드캡슐5mg(메틸페니데이트염산염)_(5mg/1캡슐)",1,"N06BA04",0],["페로스핀정5mg(메틸페니데이트염산염)_(5mg/1정)",1,"N06BA04",0],["페니드정5밀리그램(메틸페니데이트염산염)_(5mg/1정)",4,"N06BA04",0],["콘서타OROS서방정18밀리그램(메틸페니데이트염산염)_(18mg/1정)",19,"N06BA04",0],["콘서타OROS서방정36밀리그램(메틸페니데이트염산염)_(36mg/1정)",19,"N06BA04",0],["메디키넷리타드캡슐20mg(메틸페니데이트염산염)_(20mg/1캡슐)",1,"N06BA04",0],["콘서타OROS서방정27밀리그램(메틸페니데이트염산염)_(27mg/1정)",19,"N06BA04",0],["메디키넷리타드캡슐30mg(메틸페니데이트염산염)_(30mg/1캡슐)",1,"N06BA04",0],["메디키넷리타드캡슐40mg(메틸페니데이트염산염)_(40mg/1캡슐)",1,"N06BA04",0],["콘서타OROS서방정54밀리그램(메틸페니데이트염산염)_(54mg/1정)",19,"N06BA04",0],["자나팜정1밀리그람(알프라졸람)_(1mg/1정)",1,"N05BA12",2],["한림알프라졸람정0.25밀리그램_(0.25mg/1정)",0,"N05BA12",2],["자나팜정0.25밀리그람(알프라졸람)_(0.25mg/1정)",1,"N05BA12",2],["알프라낙스정0.25밀리그람_(알프라졸람, 0.25mg/1정)",3,"N05BA12",2],["알프람정0.25밀리그램(알프라졸람)(수출명:Alpram Tablet 0.25mg)_(0.25mg/1정)",4,"N05BA12",2],["명문알프라졸람정0.25밀리그램_(0.25mg/1정)",6,"N05BA12",2],["자세틴정0.25밀리그램(알프라졸람)_(0.25mg/1정)",20,"N05BA12",2],["자이렌정0.25밀리그램(알프라졸람)_(0.25mg/1정)",21,"N05BA12",2],["알프라원정0.25밀리그램(알프라졸람)_(0.25mg/1정)",11,"N05BA12",2],["자낙스정0.25밀리그램(알프라졸람)_(0.25mg/1정)",22,"N05BA12",2],["아졸락정0.25밀리그람(알프라졸람)_(0.25mg/1정)",10,"N05BA12",2],["자나팜정0.4밀리그람(알프라졸람)_(0.4mg/1정)",1,"N05BA12",2],["알프람정0.4밀리그램(알프라졸람)_(0.4mg/1정)",4,"N05BA12",2],["한림알프라졸람정0.5밀리그램_(0.5mg/1정)",0,"N05BA12",2],["알프라낙스정0.5밀리그람_(알프라졸람, 0.5mg/1정)",3,"N05BA12",2],["알프람정0.5밀리그램(알프라졸람)_(0.5mg/1정)",4,"N05BA12",2],["자나팜정0.5밀리그람(알프라졸람)_(0.5mg/1정)",1,"N05BA12",2],["자이렌정0.5밀리그램(알프라졸람)_(0.5mg/1정)",21,"N05BA12",2],["명문알프라졸람정0.5밀리그램_(0.5mg/1정)",6,"N05BA12",2],["아졸락정0.5밀리그람(알프라졸람)_(0.5mg/1정)",10,"N05BA12",2],["자낙스정0.5밀리그램(알프라졸람)_(0.5mg/1정)",22,"N05BA12",2],["알프라원정0.5밀리그램(알프라졸람)_(0.5mg/1정)",11,"N05BA12",2],["자나팜정0.125밀리그램(알프라졸람)_(0.125mg/1정)",1,"N05BA12",2],["알프람정0.125밀리그램(알프라졸람)_(0.125mg/1정)",4,"N05BA12",2],["명인아미트리프틸린염산염정10밀리그람_(10mg/1정)",1,"N06AA09",1],["에나폰정10밀리그램(아미트리프틸린염산염)_(10mg/1정)",4,"N06AA09",1],["에트라빌10밀리그램정(아미트리프틸린염산염)_(10mg/1정)",23,"N06AA09",1],["에트라빌25밀리그램정(아미트리프틸린염산염)_(25mg/1정)",23,"N06AA09",1],["에나폰정5밀리그램(아미트리프틸린염산염)_(5mg/1정)",4,"N06AA09",1],["명인브로마제팜정3밀리그람[(수출명:로지팜정3밀리그람(브로마제팜), 브라제팜정3밀리그람(브로마제팜), 렉소만정3밀리그람(브로마제팜)]_(3mg/1정)",1,"N05BA08",2],["명인부스피론염산염정10밀리그램_(10mg/1정)",1,"N05BE01",2],["파마부스피론정10밀리그램(부스피론염산염)_(10mg/1정)",3,"N05BE01",2],["환인부스피론정10밀리그램(부스피론염산염)_(10mg/1정)",4,"N05BE01",2],["부스론정10밀리그램(부스피론염산염)_(10mg/1정)",14,"N05BE01",2],["영진부스피론정10밀리그램(부스피론염산염)_(10mg/1정)",13,"N05BE01",2],["부포닌정10밀리그램(부스피론염산염)_(10mg/1정)",24,"N05BE01",2],["바브론정10mg(부스피론염산염)_(10mg/1정)",25,"N05BE01",2],["보령부스파정10밀리그램(부스피론염산염)_(10mg/1정)",26,"N05BE01",2],["영풍부스피론정10밀리그램(부스피론염산염)_(10mg/1정)",27,"N05BE01",2],["파마부스피론정5밀리그램(부스피론염산염)_(5mg/1정)",3,"N05BE01",2],["부스론정5밀리그램(부스피론염산염)_(5mg/1정)",14,"N05BE01",2],["환인부스피론정5밀리그램(부스피론염산염)_(5mg/1정)",4,"N05BE01",2],["명인염산부스피론정5밀리그람_(5mg/1정)",1,"N05BE01",2],["부포닌정5밀리그램(부스피론염산염)_(5mg/1정)",24,"N05BE01",2],["영진부스피론정5밀리그램(부스피론염산염)_(5mg/1정)",13,"N05BE01",2],["부스핀정5mg(부스피론염산염)_(5mg/1정)",28,"N05BE01",2],["세론정(부스피론염산염)_(5mg/1정)",29,"N05BE01",2],["부스포론정5mg(부스피론염산염)_(5mg/1정)",30,"N05BE01",2],["바브론정5mg(부스피론염산염)_(5mg/1정)",25,"N05BE01",2],["부스타정(부스피론염산염)_(5mg/1정)",31,"N05BE01",2],["스부롤정(부스피론염산염)_(5mg/1정)",32,"N05BE01",2],["영풍부스피론정5밀리그램(부스피론염산염)_(5mg/1정)",27,"N05BE01",2],["보령부스파정5밀리그램(부스피론염산염)_(5mg/1정)",26,"N05BE01",2],["부스원정5mg(부스피론염산염)_(5mg/1정)",11,"N05BE01",2],["보령부스파정15mg(부스피론염산염)_(15mg/1정)",26,"N05BE01",2],["리버티정10밀리그램(클로르디아제폭시드염산염)_(10mg/1정)",4,"N05BA02",2],["리버티정5밀리그램(클로르디아제폭시드염산염)_(5mg/1정)",4,"N05BA02",2],["명인클로르프로마진염산염정100밀리그램(수출명:클로진정100mg)_(0.1g/1정)",1,"N05AA01",5],["네오마찐정100밀리그램(클로르프로마진염산염)_(0.1g/1정)",4,"N05AA01",5],["명인클로르프로마진염산염정200mg_(0.2g/1정)",1,"N05AA01",5],["명인클로르프로마진염산염정50mg(수출명:클로진정50mg)_(50mg/1정)",1,"N05AA01",5],["센틸정5밀리그람(클로바잠)_(5mg/1정)",8,"N05BA09",2],["그로민캡슐10mg(클로미프라민염산염)_(10mg/1캡슐)",1,"N06AA04",1],["그로민캡슐25mg(클로미프라민염산염)_(25mg/1캡슐)",1,"N06AA04",1],["환인염산클로미프라민캡슐25밀리그램_(25mg/1캡슐)",4,"N06AA04",1],["클자핀정100밀리그램(클로자핀)_(0.1g/1정)",23,"N05AH02",5],["클로자릴정100밀리그램(클로자핀)_(0.1g/1정)",4,"N05AH02",5],["클자핀정25밀리그램(클로자핀)_(25mg/1정)",23,"N05AH02",5],["클로자릴정25밀리그램(클로자핀)_(25mg/1정)",4,"N05AH02",5],["클자핀정50밀리그램(클로자핀)_(50mg/1정)",23,"N05AH02",5],["클자핀정200밀리그램(클로자핀)_(0.2g/1정)",23,"N05AH02",5],["명인디아제팜정10밀리그람_(10mg/1정)",1,"N05BA01",2],["대원디아제팜정2밀리그램(수출명:디아잠정2밀리그램)(수출명2:트레즈콘정2밀리그램)_(2mg/1정)",33,"N05BA01",2],["명인디아제팜정2밀리그람_(2mg/1정)",1,"N05BA01",2],["삼진디아제팜정2밀리그람_(2mg/1정)",34,"N05BA01",2],["바리움정5밀리그람(디아제팜)_(5mg/1정)",35,"N05BA01",2],["명인디아제팜정5밀리그람_(5mg/1정)",1,"N05BA01",2],["삼진디아제팜정5밀리그람_(5mg/1정)",34,"N05BA01",2],["빅손정1밀리그람(에칠로플라제페이트)_(1mg/1정)",36,"N05BA18",2],["데파스정1밀리그람(에티졸람)_(1mg/1정)",37,"N05BA19",2],["데파스정0.5밀리그람(에티졸람)_(0.5mg/1정)",37,"N05BA19",2],["데파스정0.25밀리그램(에티졸람)_(0.25mg/1정)",37,"N05BA19",2],["영진플루옥세틴캡슐10밀리그램(플루옥세틴염산염)_(11.2mg/1캡슐)",13,"N06AB03",1],["노르작캡슐10밀리그램(플루옥세틴염산염)_(11.2mg/1캡슐)",3,"N06AB03",1],["셀렉틴캡슐10밀리그램(플루옥세틴염산염)_(11.2mg/1캡슐)",38,"N06AB03",1],["푸록틴캅셀10밀리그람(염산플루옥세틴)_(11.2mg/1캡슐)",1,"N06AB03",1],["피엠에스플루옥세틴캡슐10밀리그램(플루옥세틴염산염)_(11.18mg/1캡슐)",39,"N06AB03",1],["푸로핀캡슐10밀리그램(플루옥세틴염산염)_(11.2mg/1캡슐)",40,"N06AB03",1],["슬리세틴캡슐10밀리그램(플루옥세틴염산염)_(11.2mg/1캡슐)",41,"N06AB03",1],["폭세틴캡슐10밀리그램(플루옥세틴염산염)_(11.2mg/1캡슐)",4,"N06AB03",1],["웰피트캡슐10밀리그램(플루옥세틴염산염)_(11.2mg/1캡슐)",42,"N06AB03",1],["현대플루옥세틴캡슐10밀리그램(플루옥세틴염산염)_(11.2mg/1캡슐)",36,"N06AB03",1],["리옥틴캡슐10밀리그램(플루옥세틴염산염)_(11.2mg/1캡슐)",24,"N06AB03",1],["로틴캡슐10밀리그램(플루옥세틴염산염)_(11.2mg/1캡슐)",43,"N06AB03",1],["디프세틴캡슐10밀리그램(플루옥세틴염산염)_(11.2mg/1캡슐)",11,"N06AB03",1],["플루틴캡슐10밀리그람(플루옥세틴염산염)_(11.2mg/1캡슐)",33,"N06AB03",1],["유니작정10밀리그람(염산플루옥세틴)_(11.2mg/1정)",10,"N06AB03",1],["플루옥캡슐20밀리그램(플루옥세틴염산염)_(22.4mg/1캡슐)",44,"N06AB03",1],["국제플루옥세틴캡슐(플루옥세틴염산염)_(22.4mg/1캡슐)",45,"N06AB03",1],["영진플루옥세틴캡슐20밀리그램(플루옥세틴염산염)_(22.4mg/1캡슐)",13,"N06AB03",1],["푸록틴캡슐(염산플루옥세틴)(수출명:명인플루옥세틴캡슐, 플루작캡슐(염산플루옥세틴))_(22.36mg/1캡슐)",1,"N06AB03",1],["피엠에스플루옥세틴캡슐20밀리그램(플루옥세틴염산염)_(22.36mg/1캡슐)",39,"N06AB03",1],["노르작캡슐(플루옥세틴염산염)_(22.4mg/1캡슐)",3,"N06AB03",1],["폭세틴캡슐20밀리그램(플루옥세틴염산염)_(22.4mg/1캡슐)",4,"N06AB03",1],["로세탄캡슐(플루옥세틴염산염)_(22.4mg/1캡슐)",28,"N06AB03",1],["슬리세틴캡슐(플루옥세틴염산염)_(22.4mg/1캡슐)",41,"N06AB03",1],["셀렉틴캡슐(플루옥세틴염산염)_(22.4mg/1캡슐)",38,"N06AB03",1],["웰피트캡슐20밀리그램(염산플루옥세틴)_(22.4mg/1캡슐)",42,"N06AB03",1],["푸로렌캡슐(플루옥세틴염산염)_(22.4mg/1캡슐)",21,"N06AB03",1],["대화염산플루옥세틴캡슐_(22.4mg/1캡슐)",46,"N06AB03",1],["현대플루옥세틴캡슐20밀리그램(플루옥세틴염산염)_(22.4mg/1캡슐)",36,"N06AB03",1],["로틴캡슐20밀리그램(플루옥세틴염산염)_(22.4mg/1캡슐)",43,"N06AB03",1],["푸세틴캡슐(플루옥세틴염산염)_(22.4mg/1캡슐)",12,"N06AB03",1],["푸로작캡슐20밀리그램(플루옥세틴염산염)_(22.36mg/1캡슐)",47,"N06AB03",1],["푸로핀캡슐(플루옥세틴염산염)_(22.4mg/1캡슐)",40,"N06AB03",1],["다나텍캡슐(플루옥세틴염산염)_(22.4mg/1캡슐)",48,"N06AB03",1],["프로세틴캡슐20mg(플루옥세틴염산염)_(22.4mg/1캡슐)",49,"N06AB03",1],["리옥틴캡슐20밀리그램(플루옥세틴염산염)_(22.4mg/1캡슐)",24,"N06AB03",1],["후록세틴캡슐(플루옥세틴염산염)_(22.4mg/1캡슐)",50,"N06AB03",1],["폭틴캡슐20밀리그램(플루옥세틴염산염)_(22.4mg/1캡슐)",51,"N06AB03",1],["유로작캡슐20mg(플루옥세틴염산염)_(22.4mg/1캡슐)",32,"N06AB03",1],["디프세틴캡슐20밀리그램(플루옥세틴염산염)_(22.4mg/1캡슐)",11,"N06AB03",1],["프라작캡슐(플루옥세틴염산염)_(22.4mg/1캡슐)",52,"N06AB03",1],["세로세틴캡슐20밀리그램(플루옥세틴염산염)_(22.4mg/1캡슐)",53,"N06AB03",1],["펄세틴캡슐(플루옥세틴염산염)_(22.4mg/1캡슐)",54,"N06AB03",1],["푸로틴캡슐(플루옥세틴염산염)_(22.4mg/1캡슐)",55,"N06AB03",1],["디프렌캡슐(플루옥세틴염산염)_(22.4mg/1캡슐)",56,"N06AB03",1],["앤티프레스캡슐(플루옥세틴염산염)_(22.4mg/1캡슐)",57,"N06AB03",1],["노브세틴캡슐(플루옥세틴염산염)_(22.4mg/1캡슐)",58,"N06AB03",1],["루세틴캡슐(플루옥세틴염산염)_(22.4mg/1캡슐)",59,"N06AB03",1],["후세틴캡슐(플루옥세틴염산염)_(22.4mg/1캡슐)",60,"N06AB03",1],["플루틴캡슐(플루옥세틴염산염)_(22.4mg/1캡슐)",33,"N06AB03",1],["유니작정20밀리그램(플루옥세틴염산염)_(22.4mg/1정)",10,"N06AB03",1],["푸록틴확산정20밀리그램(플루옥세틴염산염)_(22.37mg/1정)",1,"N06AB03",1],["페리돌정1.5밀리그램(할로페리돌)_(1.5mg/1정)",4,"N05AD01",5],["명인할로페리돌정1.5밀리그람_(1.5mg/1정)",1,"N05AD01",5],["페리돌정10밀리그램(할로페리돌)_(10mg/1정)",4,"N05AD01",5],["명인할로페리돌정10밀리그램(수출명:로펠-엠정(할로페리돌))_(10mg/1정)",1,"N05AD01",5],["페리돌정20밀리그램(할로페리돌)_(20mg/1정)",4,"N05AD01",5],["명인할로페리돌정20밀리그람_(20mg/1정)",1,"N05AD01",5],["명인할로페리돌정3밀리그램_(3mg/1정)",1,"N05AD01",5],["페리돌정3밀리그램(할로페리돌)_(3mg/1정)",4,"N05AD01",5],["페리돌정5밀리그램(할로페리돌)_(5mg/1정)",4,"N05AD01",5],["명인할로페리돌정5밀리그램_(5mg/1정)",1,"N05AD01",5],["이치리진시럽(히드록시진염산염)_(0.2g/100mL)",61,"N05BB01",2],["두드리진시럽(히드록시진염산염)_(0.2g/100mL)",62,"N05BB01",2],["유시락스시럽(히드록시진염산염)_(0.2g/100mL)",63,"N05BB01",2],["아디팜정(히드록시진염산염)_(10mg/1정)",64,"N05BB01",2],["명인이미프라민염산염정_(25mg/1정)",1,"N06AA02",1],["환인이미프라민염산염정25밀리그램_(25mg/1정)",4,"N06AA02",1],["티세르신정100밀리그램(레보메프로마진말레산염)_(0.1353g/1정)",1,"N05AA02",5],["티세르신정25밀리그람(말레인산레보메프로마진)_(33.8mg/1정)",1,"N05AA02",5],["티세르신정50밀리그램(레보메프로마진말레산염)_(67.7mg/1정)",1,"N05AA02",5],["환인탄산리튬정_(0.3g/1정)",4,"N05AN01",4],["리단정(탄산리튬)_(0.3g/1정)",14,"N05AN01",4],["명인탄산리튬정300mg_(0.3g/1정)",1,"N05AN01",4],["명인탄산리튬정150mg_(0.15g/1정)",1,"N05AN01",4],["로라반정1밀리그램(로라제팜)_(1mg/1정)",4,"N05BA06",2],["스리반정1밀리그램(로라제팜)_(1mg/1정)",1,"N05BA06",2],["아티반정1밀리그람(로라제팜)_(1mg/1정)",65,"N05BA06",2],["로라반정0.5밀리그램(로라제팜)_(0.5mg/1정)",4,"N05BA06",2],["스리반정0.5밀리그램(로라제팜)_(0.5mg/1정)",1,"N05BA06",2],["아티반정0.5밀리그람(로라제팜)_(0.5mg/1정)",65,"N05BA06",2],["밀타정15mg(미르타자핀)_(15mg/1정)",1,"N06AX11",1],["영진멀타자핀정15밀리그램(미르타자핀)_(15mg/1정)",13,"N06AX11",1],["미르젠탁정15밀리그램(미르타자핀)_(15mg/1정)",4,"N06AX11",1],["멀타핀정15밀리그램(미르타자핀)_(15mg/1정)",36,"N06AX11",1],["파마멀타자핀정15밀리그램(미르타자핀)_(15mg/1정)",3,"N06AX11",1],["미르탁스정15mg(미르타자핀)_(15mg/1정)",7,"N06AX11",1],["레메론정15밀리그램(미르타자핀)_(15mg/1정)",66,"N06AX11",1],["밀타오디정15mg(미르타자핀)_(15mg/1정)",1,"N06AX11",1],["미르젠탁오디정15밀리그램(미르타자핀)_(15mg/1정)",4,"N06AX11",1],["명문미르타오디정15밀리그램(미르타자핀)_(15mg/1정)",6,"N06AX11",1],["미르탁스오디티정15밀리그램(미르타자핀)_(15mg/1정)",7,"N06AX11",1],["레메론솔탭정15밀리그램(제피미르타자핀)_(15mg/1정)",66,"N06AX11",1],["밀타정30mg(미르타자핀)_(30mg/1정)",1,"N06AX11",1],["영진멀타자핀정30밀리그램(미르타자핀)_(30mg/1정)",13,"N06AX11",1],["파마멀타자핀정30밀리그램(미르타자핀)_(30mg/1정)",3,"N06AX11",1],["미르젠탁정30밀리그램(미르타자핀)_(30mg/1정)",4,"N06AX11",1],["미르탁스정30밀리그램(미르타자핀)_(30mg/1정)",67,"N06AX11",1],["멀타핀정30밀리그램(미르타자핀)_(30mg/1정)",36,"N06AX11",1],["레메론정30밀리그램(미르타자핀)_(30mg/1정)",66,"N06AX11",1],["밀타오디정30mg(미르타자핀)_(30mg/1정)",1,"N06AX11",1],["레메론솔탭정30밀리그램(제피미르타자핀)_(30mg/1정)",66,"N06AX11",1],["미르젠탁오디정30밀리그램(미르타자핀)_(30mg/1정)",4,"N06AX11",1],["명문미르타오디정30밀리그램(미르타자핀)_(30mg/1정)",6,"N06AX11",1],["미르탁스오디티정30밀리그램(미르타자핀)_(30mg/1정)",7,"N06AX11",1],["밀타정45밀리그램(미르타자핀)_(45mg/1정)",1,"N06AX11",1],["밀타정7.5밀리그램(미르타자핀)_(7.5mg/1정)",1,"N06AX11",1],["영진멀타자핀정7.5밀리그램(미르타자핀)_(7.5mg/1정)",13,"N06AX11",1],["미르젠탁정7.5밀리그램(미르타자핀)_(7.5mg/1정)",4,"N06AX11",1],["파마멀타자핀정7.5밀리그램(미르타자핀)_(7.5mg/1정)",3,"N06AX11",1],["멀타핀정7.5밀리그램(미르타자핀)_(7.5mg/1정)",36,"N06AX11",1],["밀타오디정7.5mg(미르타자핀)_(7.5mg/1정)",1,"N06AX11",1],["미르젠탁오디정7.5밀리그램(미르타자핀)_(7.5mg/1정)",4,"N06AX11",1],["센시발정10밀리그램(염산노르트립틸린)_(11.4mg/1정)",68,"N06AA10",1],["센시발정25밀리그램(염산노르트립틸린)_(28.5mg/1정)",68,"N06AA10",1],["자이레핀정10밀리그램(올란자핀)_(10mg/1정)",4,"N05AH03",5],["영진올란자핀정10밀리그램_(10mg/1정)",13,"N05AH03",5],["올자펙스정10밀리그램(올란자핀)_(10mg/1정)",3,"N05AH03",5],["뉴로자핀정10밀리그램(올란자핀)_(10mg/1정)",1,"N05AH03",5],["올자핀정10밀리그램(올란자핀)_(10mg/1정)",23,"N05AH03",5],["산도스올란자핀정10밀리그램_(10mg/1정)",7,"N05AH03",5],["올라핀정10밀리그램(올란자핀)_(10mg/1정)",36,"N05AH03",5],["자이자핀정10mg(올란자핀)_(10mg/1정)",0,"N05AH03",5],["에이프렉사정10밀리그램(올란자핀)_(10mg/1정)",2,"N05AH03",5],["피엠에스올란자핀정10밀리그램(올란자핀)_(10mg/1정)",69,"N05AH03",5],["자이프렉사정10밀리그램(올란자핀)_(10mg/1정)",26,"N05AH03",5],["테바올란자핀정10밀리그램_(10mg/1정)",17,"N05AH03",5],["자이피스오디정 10밀리그램(올란자핀)_(10mg/1정)",5,"N05AH03",5],["자이프렉사자이디스확산정10밀리그램(미세올란자핀)_(10mg/1정)",47,"N05AH03",5],["자이레핀정5밀리그램(올란자핀)_(5mg/1정)",4,"N05AH03",5],["영진올란자핀정5밀리그램_(5mg/1정)",13,"N05AH03",5],["올자핀정5밀리그램(올란자핀)_(5mg/1정)",23,"N05AH03",5],["뉴로자핀정5밀리그램(올란자핀)_(5mg/1정)",1,"N05AH03",5],["자이자핀정5밀리그램(올란자핀)_(5mg/1정)",0,"N05AH03",5],["에이프렉사정5밀리그램(올란자핀)_(5mg/1정)",2,"N05AH03",5],["산도스올란자핀정5밀리그램_(5mg/1정)",7,"N05AH03",5],["올자펙스정5밀리그램(올란자핀)_(5mg/1정)",3,"N05AH03",5],["피엠에스올란자핀정5밀리그램(올란자핀)_(5mg/1정)",69,"N05AH03",5],["테바올란자핀정5밀리그램_(5mg/1정)",17,"N05AH03",5],["자이프렉사정5밀리그램(올란자핀)_(5mg/1정)",26,"N05AH03",5],["올라핀정5밀리그램(올란자핀)_(5mg/1정)",36,"N05AH03",5],["자이피스오디정 5밀리그램(올란자핀)_(5mg/1정)",5,"N05AH03",5],["자이프렉사자이디스확산정5밀리그램(미세올란자핀)_(5mg/1정)",47,"N05AH03",5],["자이레핀정2.5밀리그램(올란자핀)_(2.5mg/1정)",4,"N05AH03",5],["뉴로자핀정2.5밀리그램(올란자핀)_(2.5mg/1정)",1,"N05AH03",5],["자이자핀정2.5밀리그램(올란자핀)_(2.5mg/1정)",0,"N05AH03",5],["에이프렉사정2.5밀리그램(올란자핀)_(2.5mg/1정)",2,"N05AH03",5],["산도스올란자핀정2.5밀리그램_(2.5mg/1정)",7,"N05AH03",5],["올자펙스정2.5밀리그램(올란자핀)_(2.5mg/1정)",3,"N05AH03",5],["올자핀정2.5밀리그램(올란자핀)_(2.5mg/1정)",23,"N05AH03",5],["피엠에스올란자핀정2.5밀리그램(올란자핀)_(2.5mg/1정)",69,"N05AH03",5],["자이프렉사정2.5밀리그램(올란자핀)_(2.5mg/1정)",26,"N05AH03",5],["테바올란자핀정2.5밀리그램_(2.5mg/1정)",17,"N05AH03",5],["테바올란자핀정15밀리그램_(15mg/1정)",17,"N05AH03",5],["파마파록세틴정10밀리그램(파록세틴염산염수화물)_(11.4mg/1정)",3,"N06AB05",1],["파록스정10밀리그램(파록세틴염산염수화물)_(11.44mg/1정)",1,"N06AB05",1],["파로자트정10밀리그램(파록세틴염산염수화물)_(11.4mg/1정)",0,"N06AB05",1],["한독세로자트정10밀리그램(파록세틴염산염수화물)_(11.4mg/1정)",8,"N06AB05",1],["파로세닌정10밀리그램(파록세틴염산염수화물)_(11.44mg/1정)",37,"N06AB05",1],["파록스정20mg(파록세틴염산염수화물)_(22.88mg/1정)",1,"N06AB05",1],["파마파록세틴정(파록세틴염산염수화물)_(22.8mg/1정)",3,"N06AB05",1],["산도스파록세틴정(무수염산파록세틴)_(22.2mg/1정)",7,"N06AB05",1],["파로자트정20밀리그램(파록세틴염산염수화물)_(22.8mg/1정)",0,"N06AB05",1],["환인파록세틴정20밀리그램(파록세틴염산염수화물)_(22.8mg/1정)",4,"N06AB05",1],["팍세틸정(파록세틴염산염반수화물)_(22.88mg/1정)",36,"N06AB05",1],["한독세로자트정20밀리그램(파록세틴염산염수화물)_(22.88mg/1정)",8,"N06AB05",1],["파로세닌정20밀리그램(파록세틴염산염수화물)_(22.88mg/1정)",37,"N06AB05",1],["파록센정(파록세틴염산염반수화물)_(22.88mg/1정)",70,"N06AB05",1],["파록스씨알정12.5밀리그램(파록세틴염산염수화물)_(14.25mg/1정)",1,"N06AB05",1],["영진파록세틴씨알정(파록세틴염산염수화물)_(14.25mg/1정)",13,"N06AB05",1],["파로자트씨알정12.5밀리그램(파록세틴염산염수화물)_(14.25mg/1정)",0,"N06AB05",1],["팍세론틴서방정12.5밀리그램(파록세틴염산염수화물)_(14.25mg/1정)",8,"N06AB05",1],["팍세틸씨알정(파록세틴염산염수화물)_(14.25mg/1정)",36,"N06AB05",1],["팍실CR정12.5밀리그램(파록세틴염산염수화물)_(14.25mg/1정)",16,"N06AB05",1],["에이자트씨알정12.5밀리그램(파록세틴염산염수화물)_(14.25mg/1정)",2,"N06AB05",1],["파록스씨알정25밀리그램(파록세틴염산염반수화물)_(28.5mg/1정)",1,"N06AB05",1],["파로자트씨알정25밀리그램(파록세틴염산염수화물)_(28.5mg/1정)",0,"N06AB05",1],["팍세론틴서방정25밀리그램(파록세틴염산염수화물)_(28.5mg/1정)",8,"N06AB05",1],["에이자트씨알정25밀리그램(파록세틴염산염수화물)_(28.5mg/1정)",2,"N06AB05",1],["명인페르페나진정4밀리그램_(4mg/1정)",1,"N05AB03",5],["명인피모짓4밀리그람정_(4mg/1정)",1,"N05AG02",5],["리스돈정1밀리그램(리스페리돈)_(1mg/1정)",3,"N05AX08",5],["리스펜정1밀리그람(리스페리돈)_(1mg/1정)",1,"N05AX08",5],["리스달정1밀리그램(리스페리돈)_(1mg/1정)",0,"N05AX08",5],["리페리돈정1밀리그램(리스페리돈)_(1mg/1정)",4,"N05AX08",5],["피엠에스리스페리돈정1밀리그램(리스페리돈)_(1mg/1정)",39,"N05AX08",5],["리스프리정1밀리그램(리스페리돈)_(1mg/1정)",65,"N05AX08",5],["리소페린정1mg(리스페리돈)_(1mg/1정)",71,"N05AX08",5],["리페넥스정1밀리그램(리스페리돈)_(1mg/1정)",69,"N05AX08",5],["엘페리돈정1밀리그램(리스페리돈)_(1mg/1정)",58,"N05AX08",5],["리페돈정1밀리그램(리스페리돈)_(1mg/1정)",51,"N05AX08",5],["리스페달정1밀리그램(리스페리돈)_(1mg/1정)",19,"N05AX08",5],["리스펜오디정1밀리그램(리스페리돈)_(1mg/1정)",1,"N05AX08",5],["리스피돈오디정1밀리그램(리스페리돈)_(1mg/1정)",9,"N05AX08",5],["리스돈정(리스페리돈)(수출명:에스씨페르달정)_(2mg/1정)",3,"N05AX08",5],["리스펜정2밀리그람(리스페리돈)_(2mg/1정)",1,"N05AX08",5],["리페리돈정2밀리그램(리스페리돈)_(2mg/1정)",4,"N05AX08",5],["리스달정2밀리그램(리스페리돈)_(2mg/1정)",0,"N05AX08",5],["피엠에스리스페리돈정2밀리그램(리스페리돈)_(2mg/1정)",39,"N05AX08",5],["유니페리돈정(리스페리돈)_(2mg/1정)",10,"N05AX08",5],["리스프리정2밀리그램(리스페리돈)_(2mg/1정)",65,"N05AX08",5],["리스펠돈정2mg(리스페리돈)_(2mg/1정)",27,"N05AX08",5],["리페넥스정2밀리그램(리스페리돈)_(2mg/1정)",69,"N05AX08",5],["리소페린정2밀리그램(리스페리돈)_(2mg/1정)",71,"N05AX08",5],["리스페달정2밀리그램(리스페리돈)_(2mg/1정)",19,"N05AX08",5],["엘페리돈정2밀리그램(리스페리돈)_(2mg/1정)",58,"N05AX08",5],["리페돈정2밀리그램(리스페리돈)_(2mg/1정)",51,"N05AX08",5],["리스펜오디정2밀리그램(리스페리돈)_(2mg/1정)",1,"N05AX08",5],["리스피돈오디정2밀리그램(리스페리돈)_(2mg/1정)",9,"N05AX08",5],["리스돈정3밀리그램(리스페리돈)_(3mg/1정)",3,"N05AX08",5],["리페리돈정3밀리그램(리스페리돈)_(3mg/1정)",4,"N05AX08",5],["리스펜정3밀리그람(리스페리돈)_(3mg/1정)",1,"N05AX08",5],["피엠에스리스페리돈정3밀리그램(리스페리돈)_(3mg/1정)",39,"N05AX08",5],["리스달정3밀리그램(리스페리돈)_(3mg/1정)",0,"N05AX08",5],["리페넥스정3밀리그램(리스페리돈)_(3mg/1정)",69,"N05AX08",5],["리스페달정3밀리그램(리스페리돈)_(3mg/1정)",19,"N05AX08",5],["리스돈정0.5밀리그램(리스페리돈)_(0.5mg/1정)",3,"N05AX08",5],["리스펜정0.5밀리그람(리스페리돈)_(0.5mg/1정)",1,"N05AX08",5],["리페리돈정0.5밀리그램(리스페리돈)_(0.5mg/1정)",4,"N05AX08",5],["리스달정0.5밀리그램(리스페리돈)_(0.5mg/1정)",0,"N05AX08",5],["피엠에스리스페리돈정0.5밀리그램(리스페리돈)_(0.5mg/1정)",39,"N05AX08",5],["리페넥스정0.5밀리그램(리스페리돈)_(0.5mg/1정)",69,"N05AX08",5],["리스페달정0.5밀리그램(리스페리돈)_(0.5mg/1정)",19,"N05AX08",5],["파마설트랄린정50밀리그램(설트랄린염산염)_(55.95mg/1정)",3,"N06AB06",1],["트라린정50밀리그람(염산설트랄린)_(55.95mg/1정)",1,"N06AB06",1],["영진설트랄린정50밀리그램(설트랄린염산염)_(55.96mg/1정)",13,"N06AB06",1],["산도스설트랄린정(염산설트랄린)_(55.95mg/1정)",67,"N06AB06",1],["설타린정50밀리그램(설트랄린염산염)_(55.96mg/1정)",36,"N06AB06",1],["환인설트랄린정50밀리그램(설트랄린염산염)_(55.95mg/1정)",4,"N06AB06",1],["졸로푸트정50밀리그람(설트랄린염산염)_(55.95mg/1정)",22,"N06AB06",1],["셀트라정50밀리그램(설트랄린염산염)_(55.95mg/1정)",9,"N06AB06",1],["설트람정50밀리그램(설트랄린염산염)_(55.95mg/1정)",6,"N06AB06",1],["트라린정100밀리그램(설트랄린염산염)_(0.1119g/1정)",1,"N06AB06",1],["파마설트랄린정100밀리그램(설트랄린염산염)_(0.1119g/1정)",3,"N06AB06",1],["산도스설트랄린정100밀리그램(설트랄린염산염)_(0.1119g/1정)",67,"N06AB06",1],["영진설트랄린정100밀리그램(설트랄린염산염)_(0.11192g/1정)",13,"N06AB06",1],["설타린정100밀리그램(설트랄린염산염)_(0.11192g/1정)",36,"N06AB06",1],["환인설트랄린정100밀리그램(설트랄린염산염)_(0.1119g/1정)",4,"N06AB06",1],["졸로푸트정100밀리그램(설트랄린염산염)_(0.1119g/1정)",22,"N06AB06",1],["환인설트랄린정25밀리그램(설트랄린염산염)_(27.975mg/1정)",4,"N06AB06",1],["파마설트랄린정25밀리그램(설트랄린염산염)_(27.975mg/1정)",3,"N06AB06",1],["영진설트랄린정25밀리그램(설트랄린염산염)_(27.98mg/1정)",13,"N06AB06",1],["트라린정25밀리그램(설트랄린염산염)_(27.975mg/1정)",1,"N06AB06",1],["설타린정25밀리그램(설트랄린염산염)_(27.98mg/1정)",36,"N06AB06",1],["티아본정(티아넵틴나트륨)_(12.5mg/1정)",4,"N06AX14",1],["스티아론정(티아넵틴나트륨)_(12.5mg/1정)",3,"N06AX14",1],["건일티아넵틴정(티아넵틴나트륨)_(12.5mg/1정)",72,"N06AX14",1],["하이넵틴정(티아넵틴나트륨)_(12.5mg/1정)",48,"N06AX14",1],["티아네틴정(티아넵틴나트륨)_(12.5mg/1정)",73,"N06AX14",1],["넵틴정12.5밀리그램(티아넵틴나트륨)_(12.5mg/1정)",9,"N06AX14",1],["디프론정(티아넵틴나트륨)_(12.5mg/1정)",41,"N06AX14",1],["스티론정(티아넵틴나트륨)_(12.5mg/1정)",74,"N06AX14",1],["스타보린정(티아넵틴나트륨)_(12.5mg/1정)",75,"N06AX14",1],["티아스틴정(티아넵틴나트륨)_(12.5mg/1정)",42,"N06AX14",1],["스타넵틴정(티아넵틴나트륨)_(12.5mg/1정)",23,"N06AX14",1],["스타브론정(티아넵틴나트륨)_(12.5mg/1정)",71,"N06AX14",1],["아주브론정12.5밀리그램(티아넵틴나트륨)_(12.5mg/1정)",76,"N06AX14",1],["케이넵틴정(티아넵틴나트륨)_(12.5mg/1정)",31,"N06AX14",1],["티아론정(티아넵틴나트륨)_(12.5mg/1정)",11,"N06AX14",1],["설피딘정200mg(설피리드)수출명:피리덴정200mg(설피리드)_(0.2g/1정)",1,"N05AL01",5],["환인트라조돈염산염캡슐_(25mg/1캡슐)",4,"N06AX05",1],["명인트라조돈캅셀25밀리그람_(트라조돈염산염, 25mg/1캡슐)",1,"N06AX05",1],["트리티코정25밀리그람(트라조돈염산염)_(25mg/1정)",45,"N06AX05",1],["명인트라조돈염산염정25mg_(25mg/1정)",1,"N06AX05",1],["트리티코정50밀리그람(트라조돈염산염)_(50mg/1정)",45,"N06AX05",1],["명인트라조돈염산염정50밀리그램_(50mg/1정)",1,"N06AX05",1],["트리티코서방정75밀리그람(트라조돈염산염)_(75mg/1정)",45,"N06AX05",1],["코팩사엑스알서방캡슐75mg(벤라팍신염산염)_(84.84mg/1캡슐)",1,"N06AX16",1],["베넥사엑스알서방캡슐75mg(벤라팍신염산염)_(84.84mg/1캡슐)",0,"N06AX16",1],["벤팍신서방캡슐75밀리그램(벤라팍신염산염)_(84.84mg/1캡슐)",13,"N06AX16",1],["파마벤라팍신서방캡슐75밀리그램(벤라팍신염산염)_(84.84mg/1캡슐)",3,"N06AX16",1],["벤라팩트서방캡슐(벤라팍신염산염)_(84.84mg/1캡슐)",77,"N06AX16",1],["베라칸서방캡슐75밀리그램(벤라팍신염산염)_(84.84mg/1캡슐)",78,"N06AX16",1],["이팩사엑스알서방캡슐75밀리그램_(벤라팍신염산염, 84.85mg/1캡슐)",22,"N06AX16",1],["코팩사엑스알서방캡슐37.5mg(벤라팍신염산염)_(42.42mg/1캡슐)",1,"N06AX16",1],["벤팍신서방캡슐37.5밀리그램(벤라팍신염산염)_(42.42mg/1캡슐)",13,"N06AX16",1],["벤라팩트서방캡슐37.5mg(벤라팍신염산염)_(42.42mg/1캡슐)",77,"N06AX16",1],["파마벤라팍신서방캡슐37.5밀리그램(벤라팍신염산염)_(42.42mg/1캡슐)",3,"N06AX16",1],["베넥사엑스알서방캡슐37.5밀리그램(벤라팍신염산염)_(42.42mg/1캡슐)",0,"N06AX16",1],["베라칸서방캡슐37.5밀리그램(벤라팍신염산염)_(42.42mg/1캡슐)",78,"N06AX16",1],["이팩사엑스알서방캡슐37.5밀리그램_(벤라팍신염산염, 42.43mg/1캡슐)",22,"N06AX16",1],["로도핀정100mg(죠테핀)_(0.1g/1정)",13,"N05AX11",5],["로도핀정25mg(죠테핀)_(25mg/1정)",13,"N05AX11",5],["로도핀정50mg(죠테핀)_(50mg/1정)",13,"N05AX11",5],["익셀캡슐25밀리그램(밀나시프란염산염)_(25mg/1캡슐)",14,"N06AX17",1],["익셀캡슐50밀리그램(밀나시프란염산염)_(50mg/1캡슐)",14,"N06AX17",1],["익셀캡슐12.5밀리그램(밀나시프란염산염)_(12.5mg/1캡슐)",14,"N06AX17",1],["큐로켈정25밀리그램(쿠에티아핀푸마르산염)_(28.78mg/1정)",1,"N05AH04",5],["쿠티아핀정25밀리그램(쿠에티아핀푸마르산염)_(28.78mg/1정)",13,"N05AH04",5],["신신쿠에티아핀정25밀리그램(쿠에티아핀푸마르산염)_(28.78mg/1정)",79,"N05AH04",5],["큐티핀정25밀리그램(쿠에티아핀푸마르산염)_(28.78mg/1정)",65,"N05AH04",5],["쎄로티핀정25밀리그램(쿠에티아핀푸마르산염)_(28.78mg/1정)",36,"N05AH04",5],["동화쿠에티아핀정25밀리그램(쿠에티아핀푸마르산염)_(28.78mg/1정)",23,"N05AH04",5],["카세핀정25밀리그램(쿠에티아핀푸마르산염)_(28.78mg/1정)",0,"N05AH04",5],["쎄로타핀정25밀리그램(쿠에티아핀푸마르산염)_(28.78mg/1정)",78,"N05AH04",5],["쿠에타핀정25밀리그램(쿠에티아핀푸마르산염)_(28.78mg/1정)",4,"N05AH04",5],["쿠에티정25밀리그램(쿠에티아핀푸마르산염)_(28.78mg/1정)",3,"N05AH04",5],["에큐민정25밀리그램(쿠에티아핀푸마르산염)_(28.78mg/1정)",24,"N05AH04",5],["삼성쿠에티아핀정25밀리그램(쿠에티아핀푸마르산염)_(28.78mg/1정)",80,"N05AH04",5],["퀘티아핀정25밀리그램(쿠에티아핀푸마르산염)_(28.78mg/1정)",20,"N05AH04",5],["케타핀정25밀리그램(쿠에티아핀푸마르산염)_(28.78mg/1정)",51,"N05AH04",5],["쿠에핀정25mg(쿠에티아핀푸마르산염)_(28.78mg/1정)",32,"N05AH04",5],["콰이치정25밀리그램(쿠에티아핀푸마르산염)_(28.78mg/1정)",10,"N05AH04",5],["한화쿼테아핀정25밀리그램(쿠에티아핀푸마르산염)_(28.78mg/1정)",61,"N05AH04",5],["세로큐정25밀리그램(쿠에티아핀푸마르산염)_(28.78mg/1정)",11,"N05AH04",5],["쿠에티나정25밀리그램(쿠에티아핀푸마르산염)_(28.78mg/1정)",81,"N05AH04",5],["쿠아틴정25밀리그램(쿠에티아핀푸마르산염)_(28.78mg/1정)",27,"N05AH04",5],["쿠아핀정25밀리그램(쿠에티아핀푸마르산염)_(28.78mg/1정)",53,"N05AH04",5],["티디핀정25밀리그램(쿠에티아핀푸마르산염)_(28.78mg/1정)",82,"N05AH04",5],["피엠에스쿠에티아핀정25mg(쿠에티아핀푸마르산염)_(28.78mg/1정)",69,"N05AH04",5],["쎄로켈정25밀리그램(쿠에티아핀푸마르산염)_(28.78mg/1정)",40,"N05AH04",5],["스무디핀정25밀리그램(쿠에티아핀푸마르산염)_(28.78mg/1정)",9,"N05AH04",5],["명문쿠에티아핀정25밀리그램(쿠에티아핀푸마르산염)_(28.78mg/1정)",6,"N05AH04",5],["세로아핀정25mg(쿠에티아핀푸마르산염)_(28.78mg/1정)",83,"N05AH04",5],["큐로켈정100밀리그램(쿠에티아핀푸마르산염)_(0.11513g/1정)",1,"N05AH04",5],["쿠티아핀정100밀리그램(쿠에티아핀푸마르산염)_(0.11513g/1정)",13,"N05AH04",5],["신신쿠에티아핀정100밀리그램(쿠에티아핀푸마르산염)_(0.11513g/1정)",79,"N05AH04",5],["비엘쿠에티정100밀리그램(쿠에티아핀푸마르산염)_(0.11513g/1정)",84,"N05AH04",5],["동화쿠에티아핀정100밀리그램(쿠에티아핀푸마르산염)_(0.11513g/1정)",23,"N05AH04",5],["쿠에타핀정100밀리그램(쿠에티아핀푸마르산염)_(0.11513g/1정)",4,"N05AH04",5],["쎄로타핀정100밀리그램(쿠에티아핀푸마르산염)_(0.11513g/1정)",78,"N05AH04",5],["카세핀정100밀리그램(쿠에티아핀푸마르산염)_(0.11513g/1정)",0,"N05AH04",5],["큐티핀정100밀리그램(쿠에티아핀푸마르산염)_(0.11512g/1정)",65,"N05AH04",5],["쎄로티핀정100밀리그램(쿠에티아핀푸마르산염)_(0.11513g/1정)",36,"N05AH04",5],["쿠에티정(쿠에티아핀푸마르산염)_(0.11513g/1정)",3,"N05AH04",5],["쎄로켈정100밀리그램(쿠에티아핀푸마르산염)_(0.11513g/1정)",40,"N05AH04",5],["한화쿼테아핀정100밀리그램(쿠에티아핀푸마르산염)_(0.11513g/1정)",61,"N05AH04",5],["피엠에스쿠에티아핀정100mg(쿠에티아핀푸마르산염)_(0.11513g/1정)",69,"N05AH04",5],["에큐민정100밀리그램(쿠에티아핀푸마르산염)_(0.11513g/1정)",24,"N05AH04",5],["퀘티아핀정100밀리그램(쿠에티아핀푸마르산염)_(0.11513g/1정)",20,"N05AH04",5],["케타핀정100밀리그램(쿠에티아핀푸마르산염)_(0.11513g/1정)",51,"N05AH04",5],["콰이치정100밀리그램(쿠에티아핀푸마르산염)_(0.11513g/1정)",10,"N05AH04",5],["세로큐정100밀리그램(쿠에티아핀푸마르산염)_(0.11513g/1정)",11,"N05AH04",5],["쿠아틴정100밀리그램(쿠에티아핀푸마르산염)_(0.11513g/1정)",27,"N05AH04",5],["쿠아핀정100밀리그램(쿠에티아핀푸마르산염)_(0.11513g/1정)",53,"N05AH04",5],["스무디핀정100밀리그램(쿠에티아핀푸마르산염)_(0.11513g/1정)",9,"N05AH04",5],["명문쿠에티아핀정(쿠에티아핀푸마르산염)_(0.11513g/1정)",6,"N05AH04",5],["세로아핀정100mg(쿠에티아핀푸마르산염)_(0.11513g/1정)",83,"N05AH04",5],["큐로켈정200밀리그램(쿠에티아핀푸마르산염)_(0.23026g/1정)",1,"N05AH04",5],["쿠티아핀정200밀리그램(쿠에티아핀푸마르산염)_(0.23026g/1정)",13,"N05AH04",5],["쎄로티핀정200밀리그램(쿠에티아핀푸마르산염)_(0.23026g/1정)",36,"N05AH04",5],["쿠에티정200밀리그램(쿠에티아핀푸마르산염)_(0.23026g/1정)",3,"N05AH04",5],["동화쿠에티아핀정200밀리그램(쿠에티아핀푸마르산염)_(0.23026g/1정)",23,"N05AH04",5],["쿠에타핀정200밀리그램(쿠에티아핀푸마르산염)_(0.23026g/1정)",4,"N05AH04",5],["카세핀정200밀리그램(쿠에티아핀푸마르산염)_(0.23026g/1정)",0,"N05AH04",5],["큐티핀정200밀리그램(쿠에티아핀푸마르산염)_(0.23024g/1정)",65,"N05AH04",5],["스무디핀정200밀리그램(쿠에티아핀푸마르산염)_(0.23026g/1정)",9,"N05AH04",5],["쎄로켈정200밀리그램(쿠에티아핀푸마르산염)_(0.23026g/1정)",40,"N05AH04",5],["쎄로타핀정200밀리그램(쿠에티아핀푸마르산염)_(0.23026g/1정)",78,"N05AH04",5],["피엠에스쿠에티아핀정200mg(쿠에티아핀푸마르산염)_(0.23026g/1정)",69,"N05AH04",5],["티아펜정200밀리그램(쿠에티아핀푸마르산염)_(0.23026g/1정)",85,"N05AH04",5],["에큐민정200밀리그램(쿠에티아핀푸마르산염)_(0.23026g/1정)",24,"N05AH04",5],["케타핀정200밀리그램(쿠에티아핀푸마르산염)_(0.23026g/1정)",51,"N05AH04",5],["명문쿠에티아핀정200밀리그램(쿠에티아핀푸마르산염)_(0.23026g/1정)",6,"N05AH04",5],["세로큐정200밀리그램(쿠에티아핀푸마르산염)_(0.23026g/1정)",11,"N05AH04",5],["쿠아틴정200밀리그램(쿠에티아핀푸마르산염)_(0.23026g/1정)",27,"N05AH04",5],["쿠아핀정200밀리그램(쿠에티아핀푸마르산염)_(0.23026g/1정)",53,"N05AH04",5],["큐로켈정300밀리그램(쿠에티아핀푸마르산염)_(0.34539g/1정)",1,"N05AH04",5],["쿠티아핀정300밀리그램(쿠에티아핀푸마르산염)_(0.34539g/1정)",13,"N05AH04",5],["쿠에타핀정300밀리그램(쿠에티아핀푸마르산염)_(0.34539g/1정)",4,"N05AH04",5],["동화쿠에티아핀정300밀리그램(쿠에티아핀푸마르산염)_(0.34539g/1정)",23,"N05AH04",5],["쎄로티핀정300밀리그램(쿠에티아핀푸마르산염)_(0.34539g/1정)",36,"N05AH04",5],["카세핀정300밀리그램(쿠에티아핀푸마르산염)_(0.34539g/1정)",0,"N05AH04",5],["쿠에티정300밀리그램(쿠에티아핀푸마르산염)_(0.34539g/1정)",3,"N05AH04",5],["피엠에스쿠에티아핀정300mg(쿠에티아핀푸마르산염)_(0.34539g/1정)",69,"N05AH04",5],["티아펜정300밀리그램(쿠에티아핀푸마르산염)_(0.34539g/1정)",85,"N05AH04",5],["명문쿠에티아핀정300밀리그램(쿠에티아핀푸마르산염)_(0.34539g/1정)",6,"N05AH04",5],["세로큐정300밀리그램(쿠에티아핀푸마르산염)_(0.34539g/1정)",11,"N05AH04",5],["쎄로타핀정300밀리그램(쿠에티아핀푸마르산염)_(0.34539g/1정)",78,"N05AH04",5],["쎄로켈정300밀리그램(쿠에티아핀푸마르산염)_(0.34539g/1정)",40,"N05AH04",5],["큐로켈정50밀리그램(쿠에티아핀푸마르산염)_(57.57mg/1정)",1,"N05AH04",5],["쿠티아핀정50밀리그램(쿠에티아핀푸마르산염)_(57.56mg/1정)",13,"N05AH04",5],["쿠에타핀정50밀리그램(쿠에티아핀푸마르산염)_(57.56mg/1정)",4,"N05AH04",5],["쿠에티정50밀리그램(쿠에티아핀푸마르산염)_(57.565mg/1정)",3,"N05AH04",5],["카세핀서방정50밀리그램(쿠에티아핀푸마르산염)_(57.56mg/1정)",0,"N05AH04",5],["큐로켈서방정50밀리그램(쿠에티아핀푸마르산염)_(57.56mg/1정)",1,"N05AH04",5],["쿠에타핀서방정50밀리그램(쿠에티아핀푸마르산염)_(57.56mg/1정)",4,"N05AH04",5],["환인쿠에타핀서방정50밀리그램(쿠에티아핀푸마르산염)_(57.56mg/1정)",4,"N05AH04",5],["쿠에티서방정50밀리그램(쿠에티아핀푸마르산염)_(57.56mg/1정)",3,"N05AH04",5],["쎄로켈서방정50밀리그램(쿠에티아핀푸마르산염)_(57.56mg/1정)",40,"N05AH04",5],["큐로켈서방정200밀리그램(쿠에티아핀푸마르산염)_(0.23024g/1정)",1,"N05AH04",5],["쿠에티서방정200밀리그램(쿠에티아핀푸마르산염)_(0.23024g/1정)",3,"N05AH04",5],["쿠에타핀서방정200밀리그램(쿠에티아핀푸마르산염)_(0.23024g/1정)",4,"N05AH04",5],["환인쿠에타핀서방정200밀리그램(쿠에티아핀푸마르산염)_(0.23026g/1정)",4,"N05AH04",5],["카세핀서방정200밀리그램(쿠에티아핀푸마르산염)_(0.23024g/1정)",0,"N05AH04",5],["쎄로켈서방정200밀리그램(쿠에티아핀푸마르산염)_(0.23026g/1정)",40,"N05AH04",5],["큐로켈서방정300밀리그램(쿠에티아핀푸마르산염)_(0.34536g/1정)",1,"N05AH04",5],["쿠에타핀서방정300밀리그램(쿠에티아핀푸마르산염)_(0.34536g/1정)",4,"N05AH04",5],["환인쿠에타핀서방정300밀리그램(쿠에티아핀푸마르산염)_(0.34538g/1정)",4,"N05AH04",5],["카세핀서방정300밀리그램(쿠에티아핀푸마르산염)_(0.34536g/1정)",0,"N05AH04",5],["쿠에티서방정300밀리그램(쿠에티아핀푸마르산염)_(0.34536g/1정)",3,"N05AH04",5],["쎄로켈서방정300밀리그램(쿠에티아핀푸마르산염)_(0.34538g/1정)",40,"N05AH04",5],["큐로켈서방정400밀리그램(쿠에티아핀푸마르산염)_(0.46048g/1정)",1,"N05AH04",5],["쿠에티서방정400밀리그램(쿠에티아핀푸마르산염)_(0.46048g/1정)",3,"N05AH04",5],["쿠에타핀서방정400밀리그램(쿠에티아핀푸마르산염)_(0.46048g/1정)",4,"N05AH04",5],["환인쿠에타핀서방정400밀리그램(쿠에티아핀푸마르산염)_(0.4605g/1정)",4,"N05AH04",5],["카세핀서방정400밀리그램(쿠에티아핀푸마르산염)_(0.46048g/1정)",0,"N05AH04",5],["쎄로켈서방정400밀리그램(쿠에티아핀푸마르산염)_(0.4605g/1정)",40,"N05AH04",5],["큐로켈서방정150밀리그램(쿠에티아핀푸마르산염)_(0.17268g/1정)",1,"N05AH04",5],["쿠에티서방정150밀리그램(쿠에티아핀푸마르산염)_(0.17268g/1정)",3,"N05AH04",5],["카세핀서방정150밀리그램(쿠에티아핀푸마르산염)_(0.17268g/1정)",0,"N05AH04",5],["쿠에타핀서방정150밀리그램(쿠에티아핀푸마르산염)_(0.17268g/1정)",4,"N05AH04",5],["환인쿠에타핀서방정150밀리그램(쿠에티아핀푸마르산염)_(0.17269g/1정)",4,"N05AH04",5],["쎄로켈서방정150밀리그램(쿠에티아핀푸마르산염)_(0.17269g/1정)",40,"N05AH04",5],["동화쿠에티아핀정12.5밀리그램(쿠에티아핀푸마르산염)_(14.39mg/1정)",23,"N05AH04",5],["카세핀정12.5밀리그램(쿠에티아핀푸마르산염)_(14.39mg/1정)",0,"N05AH04",5],["큐로켈정12.5밀리그램(쿠에티아핀푸마르산염)_(14.39mg/1정)",1,"N05AH04",5],["쿠티아핀정12.5밀리그램(쿠에티아핀푸마르산염)_(14.39mg/1정)",13,"N05AH04",5],["쿠에타핀정12.5밀리그램(쿠에티아핀푸마르산염)_(14.39mg/1정)",4,"N05AH04",5],["쿠에티정12.5밀리그램(쿠에티아핀푸마르산염)_(14.39mg/1정)",3,"N05AH04",5],["아미썰정400밀리그램(아미설피리드)_(0.4g/1정)",1,"N05AL05",5],["아칸솔정400mg(아미설프리드)_(0.4g/1정)",3,"N05AL05",5],["폴라리스정400밀리그램(아미설프리드)_(0.4g/1정)",10,"N05AL05",5],["솔리안정400밀리그램(아미설프리드)_(0.4g/1정)",8,"N05AL05",5],["아미썰정100밀리그램(아미설피리드)_(0.1g/1정)",1,"N05AL05",5],["아칸솔정100mg(아미설프리드)_(0.1g/1정)",3,"N05AL05",5],["폴라리스정100밀리그램(아미설피리드)_(0.1g/1정)",10,"N05AL05",5],["솔리안정100밀리그램(아미설프리드)_(0.1g/1정)",8,"N05AL05",5],["아미썰정200밀리그램(아미설피리드)_(0.2g/1정)",1,"N05AL05",5],["솔리안정200밀리그램(아미설프리드)_(0.2g/1정)",8,"N05AL05",5],["웰정(부프로피온염산염)_(0.1g/1정)",10,"N06AX12",1],["파피온서방정(부프로피온염산염)_(0.15g/1정)",3,"N06AX12",1],["헬스피온서방정150mg(부프로피온염산염)_(0.15g/1정)",1,"N06AX12",1],["애드피온서방정150밀리그램(부프로피온염산염)_(0.15g/1정)",4,"N06AX12",1],["웰서방정(부프로피온염산염)_(0.15g/1정)",10,"N06AX12",1],["제로피온서방정150mg(부프로피온염산염)_(0.15g/1정)",69,"N06AX12",1],["웰부트린엑스엘정150밀리그램(부프로피온염산염)_(0.15g/1정)",16,"N06AX12",1],["니코피온서방정150밀리그램(부프로피온염산염)_(0.15g/1정)",9,"N06AX12",1],["웰부트린엑스엘정300밀리그램(부프로피온염산염)_(0.3g/1정)",16,"N06AX12",1],["아라빌정10밀리그램(아리피프라졸)_(10mg/1정)",3,"N05AX12",5],["아리피진정10밀리그램(아리피프라졸)_(10mg/1정)",13,"N05AX12",5],["레피졸정10밀리그램(아리피프라졸)_(10mg/1정)",1,"N05AX12",5],["아빌라핀정10밀리그램(아리피프라졸)_(10mg/1정)",36,"N05AX12",5],["아리피졸정10밀리그램(아리피프라졸)_(10mg/1정)",4,"N05AX12",5],["아리졸정10밀리그램(아리피프라졸(미분화))_(10mg/1정)",31,"N05AX12",5],["아리피코정10밀리그램(아리피프라졸)_(10mg/1정)",23,"N05AX12",5],["한림아리피프라졸정10밀리그램_(10mg/1정)",0,"N05AX12",5],["아빌리파이정10밀리그램(아리피프라졸)_(10mg/1정)",86,"N05AX12",5],["아빌리파이오디정10밀리그램(아리피프라졸)_(10mg/1정)",86,"N05AX12",5],["아라빌정15밀리그램(아리피프라졸)_(15mg/1정)",3,"N05AX12",5],["아리피진정15밀리그램(아리피프라졸)_(15mg/1정)",13,"N05AX12",5],["레피졸정15밀리그램(아리피프라졸)_(15mg/1정)",1,"N05AX12",5],["아빌라핀정15밀리그램(아리피프라졸)_(15mg/1정)",36,"N05AX12",5],["아리피졸정15밀리그램(아리피프라졸)_(15mg/1정)",4,"N05AX12",5],["아리졸정15밀리그램(아리피프라졸(미분화))_(15mg/1정)",31,"N05AX12",5],["아리피코정15밀리그램(아리피프라졸)_(15mg/1정)",23,"N05AX12",5],["한림아리피프라졸정15밀리그램_(15mg/1정)",0,"N05AX12",5],["아빌리파이정15밀리그램(아리피프라졸)_(15mg/1정)",86,"N05AX12",5],["아빌리파이오디정15밀리그램(아리피프라졸)_(15mg/1정)",86,"N05AX12",5],["아라빌정5밀리그램(아리피프라졸)_(5mg/1정)",3,"N05AX12",5],["아리피진정5밀리그램(아리피프라졸)_(5mg/1정)",13,"N05AX12",5],["레피졸정5밀리그램(아리피프라졸)_(5mg/1정)",1,"N05AX12",5],["아리피졸정5밀리그램(아리피프라졸)_(5mg/1정)",4,"N05AX12",5],["아리피코정5밀리그램(아리피프라졸(미분화))_(5mg/1정)",23,"N05AX12",5],["한림아리피프라졸정5밀리그램_(5mg/1정)",0,"N05AX12",5],["아리졸정5밀리그램(아리피프라졸(미분화))_(5mg/1정)",31,"N05AX12",5],["아빌라핀정5밀리그램(아리피프라졸)_(5mg/1정)",36,"N05AX12",5],["아빌리파이정5밀리그램(아리피프라졸)_(5mg/1정)",86,"N05AX12",5],["아리피졸정2밀리그램(아리피프라졸)_(2mg/1정)",4,"N05AX12",5],["아라빌정2밀리그램(아리피프라졸(미분화))_(2mg/1정)",3,"N05AX12",5],["아리피진정2밀리그램(아리피프라졸(미분화))_(2mg/1정)",13,"N05AX12",5],["아빌라핀정2밀리그램(아리피프라졸)_(2mg/1정)",36,"N05AX12",5],["레피졸정2밀리그램(아리피프라졸)_(2mg/1정)",1,"N05AX12",5],["한림아리피프라졸정2밀리그램_(2mg/1정)",0,"N05AX12",5],["아리피코정2밀리그램(아리피프라졸(미분화))_(2mg/1정)",23,"N05AX12",5],["아빌리파이정2밀리그램(아리피프라졸)_(2mg/1정)",86,"N05AX12",5],["아리피졸정30밀리그램(아리피프라졸)_(30mg/1정)",4,"N05AX12",5],["레피졸정30밀리그램(아리피프라졸)_(30mg/1정)",1,"N05AX12",5],["아라빌정1밀리그램(아리피프라졸(미분화))_(1mg/1정)",3,"N05AX12",5],["아리피진정1밀리그램(아리피프라졸(미분화))_(1mg/1정)",13,"N05AX12",5],["한림아리피프라졸정1밀리그램_(1mg/1정)",0,"N05AX12",5],["아리피졸정1밀리그램(아리피프라졸)_(1mg/1정)",4,"N05AX12",5],["아리피코정1밀리그램(아리피프라졸(미분화))_(1mg/1정)",23,"N05AX12",5],["레피졸정1밀리그램(아리피프라졸)_(1mg/1정)",1,"N05AX12",5],["아빌라핀정1밀리그램(아리피프라졸)_(1mg/1정)",36,"N05AX12",5],["아빌리파이정1밀리그램(아리피프라졸)_(1mg/1정)",86,"N05AX12",5],["레피졸정20밀리그램(아리피프라졸)_(20mg/1정)",1,"N05AX12",5],["젤독스캡슐20밀리그램(염산지프라시돈일수화물)_(22.65mg/1캡슐)",22,"N05AE04",5],["젤독스캡슐40밀리그램(염산지프라시돈일수화물)_(45.3mg/1캡슐)",22,"N05AE04",5],["젤독스캡슐60밀리그램(염산지프라시돈일수화물)_(67.95mg/1캡슐)",22,"N05AE04",5],["젤독스캡슐80밀리그램(염산지프라시돈일수화물)_(90.6mg/1캡슐)",22,"N05AE04",5],["뉴프람정5밀리그램(에스시탈로프람옥살산염)_(6.39mg/1정)",1,"N06AB10",1],["산도스에스시탈로프람정5밀리그램_(6.39mg/1정)",7,"N06AB10",1],["에프람정5밀리그램(에스시탈로프람옥살산염)_(6.39mg/1정)",4,"N06AB10",1],["사로프람정5mg(에스시탈로프람옥살산염)_(6.385mg/1정)",3,"N06AB10",1],["시탈로정5밀리그램(에스시탈로프람옥살산염)_(6.39mg/1정)",13,"N06AB10",1],["에드파정5밀리그램(에스시탈로프람옥살산염)_(6.39mg/1정)",0,"N06AB10",1],["에탈로프정5밀리그램(에스시탈로프람옥살산염)_(6.39mg/1정)",23,"N06AB10",1],["렉사큐어정5밀리그램(에스시탈로프람옥살산염)_(6.39mg/1정)",87,"N06AB10",1],["엑스프람정5밀리그램(에스시탈로프람옥살산염)_(6.39mg/1정)",36,"N06AB10",1],["한화에스시탈로프람정5밀리그램(에스시탈로프람옥살산염)_(6.39mg/1정)",61,"N06AB10",1],["넥사론정5밀리그램(에스시탈로프람옥살산염)_(6.39mg/1정)",41,"N06AB10",1],["렉사스타정5밀리그램(에스시탈로프람옥살산염)_(6.39mg/1정)",78,"N06AB10",1],["제프람정5밀리그램(에스시탈로프람옥살산염)_(6.39mg/1정)",71,"N06AB10",1],["렉시프람정5밀리그램(에스시탈로프람옥살산염)_(6.39mg/1정)",74,"N06AB10",1],["건프람정5밀리그램(에스시탈로프람옥살산염)_(6.39mg/1정)",85,"N06AB10",1],["이프람정5밀리그램(에스시탈로프람옥살산염)_(6.39mg/1정)",24,"N06AB10",1],["에스람정5밀리그램(에스시탈로프람옥살산염)_(6.39mg/1정)",43,"N06AB10",1],["렉사원정5밀리그램(에스시탈로프람옥살산염)_(6.39mg/1정)",11,"N06AB10",1],["세로카바정5밀리그램(에스시탈로프람옥살산염)_(6.39mg/1정)",34,"N06AB10",1],["렉사프로정5밀리그람(에스시탈로프람옥살산염)_(6.39mg/1정)",88,"N06AB10",1],["에스시탐정5밀리그램(에스시탈로프람옥살산염)_(6.39mg/1정)",31,"N06AB10",1],["에스시탈정5밀리그램(에스시탈로프람옥살산염)_(6.39mg/1정)",37,"N06AB10",1],["시타프렉스정5밀리그램(에스시탈로프람옥살산염)_(6.39mg/1정)",5,"N06AB10",1],["제프람멜츠구강붕해정5밀리그램(에스시탈로프람옥살산염)_(6.385mg/1정)",71,"N06AB10",1],["뉴프람오디정5밀리그램(에스시탈로프람옥살산염)_(6.385mg/1정)",1,"N06AB10",1],["뉴프람정 10mg (에스시탈로프람옥살산염)_(12.77mg/1정)",1,"N06AB10",1],["산도스에스시탈로프람정10밀리그램(에스시탈로프람옥살산염)_(12.77mg/1정)",7,"N06AB10",1],["시탈로정10밀리그램(에스시탈로프람옥살산염)_(12.77mg/1정)",13,"N06AB10",1],["사로프람정10mg(에스시탈로프람옥살산염)_(12.77mg/1정)",3,"N06AB10",1],["에프람정10밀리그램(에스시탈로프람옥살산염)_(12.77mg/1정)",4,"N06AB10",1],["신신에스시탈로프람정10밀리그램(에스시탈로프람옥살산염)_(12.77mg/1정)",79,"N06AB10",1],["렉슬러정10밀리그램(에스시탈로프람옥살산염)_(12.77mg/1정)",2,"N06AB10",1],["에스토람정10밀리그램(에스시탈로프람옥살산염)_(12.77mg/1정)",6,"N06AB10",1],["에드파정10mg(에스시탈로프람옥살산염)_(12.77mg/1정)",0,"N06AB10",1],["에탈로프정10밀리그램(에스시탈로프람옥살산염)_(12.77mg/1정)",23,"N06AB10",1],["제프람정10밀리그램(에스시탈로프람옥살산염)_(12.77mg/1정)",71,"N06AB10",1],["렉사큐어정10밀리그램(에스시탈로프람옥살산염)_(12.77mg/1정)",87,"N06AB10",1],["렉사스타정10밀리그램(에스시탈로프람옥살산염)_(12.77mg/1정)",78,"N06AB10",1],["렉사젠정10밀리그램(에스시탈로프람옥살산염)_(12.77mg/1정)",40,"N06AB10",1],["디푸로정10밀리그램(에스시탈로프람옥살산염)_(12.77mg/1정)",10,"N06AB10",1],["한화에스시탈로프람정10밀리그램(에스시탈로프람옥살산염)_(12.77mg/1정)",61,"N06AB10",1],["시타프릴정10mg(에스시탈로프람옥살산염)_(12.77mg/1정)",57,"N06AB10",1],["넥사론정10밀리그램(에스시탈로프람옥살산염)_(12.77mg/1정)",41,"N06AB10",1],["엑스프람정10mg(에스시탈로프람옥살산염)_(12.77mg/1정)",36,"N06AB10",1],["엑시프로정10밀리그램(에스시탈로프람옥살산염)_(12.77mg/1정)",89,"N06AB10",1],["에스시탐정(에스시탈로프람옥살산염)_(12.77mg/1정)",31,"N06AB10",1],["렉시프람정10밀리그램(에스시탈로프람옥살산염)_(12.77mg/1정)",74,"N06AB10",1],["럭스푸람정(에스시탈로프람옥살산염)_(12.77mg/1정)",27,"N06AB10",1],["엔탈로프정10밀리그램(에스시탈로프람옥살산염)_(12.77mg/1정)",90,"N06AB10",1],["건프람정10밀리그램(에스시탈로프람옥살산염)_(12.77mg/1정)",85,"N06AB10",1],["이프람정10밀리그램(에스시탈로프람옥살산염)_(12.77mg/1정)",24,"N06AB10",1],["렉사틴정(에스시탈로프람옥살산염)_(12.77mg/1정)",20,"N06AB10",1],["에스람정10밀리그램(에스시탈로프람옥살산염)_(12.77mg/1정)",43,"N06AB10",1],["렉스프람정10밀리그램(에스시탈로프람옥살산염)_(12.77mg/1정)",51,"N06AB10",1],["에스프람정10mg(에스시탈로프람옥살산염)_(12.77mg/1정)",32,"N06AB10",1],["렉사원정10밀리그램(에스시탈로프람옥살산염)_(12.77mg/1정)",11,"N06AB10",1],["렉사멜정10mg(에스시탈로프람옥살산염)_(12.77mg/1정)",25,"N06AB10",1],["렉시탈정10밀리그램(에스시탈로프람옥살산염)_(12.77mg/1정)",91,"N06AB10",1],["렉사모정10밀리그램(에스시탈로프람옥살산염)_(12.77mg/1정)",92,"N06AB10",1],["렉사프로정10밀리그람(에스시탈로프람옥살산염)_(12.77mg/1정)",88,"N06AB10",1],["세로카바정(에스시탈로프람옥살산염)_(12.77mg/1정)",34,"N06AB10",1],["시타프렉스정10밀리그램(에스시탈로프람옥살산염)_(12.77mg/1정)",5,"N06AB10",1],["로프람정10밀리그램(에스시탈로프람옥살산염)_(12.77mg/1정)",9,"N06AB10",1],["씨탈정(에스시탈로프람옥살산염)_(12.77mg/1정)",58,"N06AB10",1],["에스시탈정10밀리그램(에스시탈로프람옥살산염)_(12.77mg/1정)",37,"N06AB10",1],["레시프람정(에스시탈로프람옥살산염)_(12.77mg/1정)",59,"N06AB10",1],["제프람멜츠구강붕해정10밀리그램(에스시탈로프람옥살산염)_(12.77mg/1정)",71,"N06AB10",1],["뉴프람오디정10밀리그램(에스시탈로프람옥살산염)_(12.77mg/1정)",1,"N06AB10",1],["디푸로정20밀리그램(에스시탈로프람옥살산염)_(25.54mg/1정)",10,"N06AB10",1],["뉴프람정20밀리그램(에스시탈로프람옥살산염)_(25.54mg/1정)",1,"N06AB10",1],["산도스에스시탈로프람정20밀리그램_(25.54mg/1정)",7,"N06AB10",1],["시탈로정20밀리그램(에스시탈로프람옥살산염)_(25.54mg/1정)",13,"N06AB10",1],["에프람정20밀리그램(에스시탈로프람옥살산염)_(25.54mg/1정)",4,"N06AB10",1],["넥사론정20밀리그램(에스시탈로프람옥살산염)_(25.54mg/1정)",41,"N06AB10",1],["에드파정20mg(에스시탈로프람옥살산염)_(25.54mg/1정)",0,"N06AB10",1],["사로프람정20mg(에스시탈로프람옥살산염)_(25.54mg/1정)",3,"N06AB10",1],["제프람정20밀리그램(에스시탈로프람옥살산염)_(25.54mg/1정)",71,"N06AB10",1],["에탈로프정20밀리그램(에스시탈로프람옥살산염)_(25.54mg/1정)",23,"N06AB10",1],["렉사젠정20밀리그램(에스시탈로프람옥살산염)_(25.54mg/1정)",40,"N06AB10",1],["에스시탐정20밀리그램(에스시탈로프람옥살산염)_(25.54mg/1정)",31,"N06AB10",1],["엑스프람정20밀리그램(에스시탈로프람옥살산염)_(25.54mg/1정)",36,"N06AB10",1],["렉사스타정20밀리그램(에스시탈로프람옥살산염)_(25.54mg/1정)",78,"N06AB10",1],["렉시프람정20밀리그램(에스시탈로프람옥살산염)_(25.54mg/1정)",74,"N06AB10",1],["세로카바정20밀리그램(에스시탈로프람옥살산염)_(25.54mg/1정)",34,"N06AB10",1],["건프람정20밀리그램(에스시탈로프람옥살산염)_(25.54mg/1정)",85,"N06AB10",1],["이프람정20밀리그램(에스시탈로프람옥살산염)_(25.54mg/1정)",24,"N06AB10",1],["렉사멜정20mg(에스시탈로프람옥살산염)_(25.54mg/1정)",25,"N06AB10",1],["렉사프로정20밀리그람 (에스시탈로프람옥살산염)_(25.54mg/1정)",88,"N06AB10",1],["제프람멜츠구강붕해정20밀리그램(에스시탈로프람옥살산염)_(25.54mg/1정)",71,"N06AB10",1],["뉴프람오디정20밀리그램(에스시탈로프람옥살산염)_(25.54mg/1정)",1,"N06AB10",1],["산도스에스시탈로프람정15밀리그램_(19.16mg/1정)",7,"N06AB10",1],["뉴프람정15밀리그램(에스시탈로프람옥살산염)_(19.155mg/1정)",1,"N06AB10",1],["사로프람정15mg(에스시탈로프람옥살산염)_(19.155mg/1정)",3,"N06AB10",1],["에프람정15밀리그램(에스시탈로프람옥살산염)_(19.16mg/1정)",4,"N06AB10",1],["엑스프람정15밀리그램(에스시탈로프람옥살산염)_(19.155mg/1정)",36,"N06AB10",1],["렉사프로정15밀리그램(에스시탈로프람옥살산염)_(19.16mg/1정)",88,"N06AB10",1],["드록틴캡슐30mg(둘록세틴염산염)_(0.1765g/1캡슐)",1,"N06AX21",1],["듀로셉톨캡슐30밀리그램(둘록세틴염산염)_(33.645mg/1캡슐)",4,"N06AX21",1],["마이셀타캡슐30밀리그램(둘록세틴염산염)_(33.7mg/1캡슐)",3,"N06AX21",1],["투발타캡슐30밀리그램(둘록세틴염산염)_(33.7mg/1캡슐)",36,"N06AX21",1],["두셀라캡슐30밀리그램(둘록세틴염산염)_(33.7mg/1캡슐)",0,"N06AX21",1],["듀록틴캡슐30밀리그램(둘록세틴염산염)_(33.7mg/1캡슐)",85,"N06AX21",1],["두울세틴캡슐30밀리그램(둘록세틴염산염)_(33.7mg/1캡슐)",93,"N06AX21",1],["둘로틴캡슐30밀리그램(둘록세틴염산염)_(33.7mg/1캡슐)",24,"N06AX21",1],["듀록타캡슐30밀리그램(둘록세틴염산염)_(33.7mg/1캡슐)",2,"N06AX21",1],["동광둘록세틴캡슐30밀리그램(둘록세틴염산염)_(33.7mg/1캡슐)",94,"N06AX21",1],["듀세타캡슐30밀리그램(둘록세틴염산염)_(33.7mg/1캡슐)",20,"N06AX21",1],["유록틴캡슐30밀리그램(둘록세틴염산염)_(33.7mg/1캡슐)",95,"N06AX21",1],["둘세린캡슐30밀리그램(둘록세틴염산염)_(33.7mg/1캡슐)",41,"N06AX21",1],["듀로스캡슐30밀리그램(둘록세틴염산염)_(33.7mg/1캡슐)",11,"N06AX21",1],["둘세틴캡슐30밀리그램(둘록세틴염산염)_(33.7mg/1캡슐)",54,"N06AX21",1],["피엠에스둘록세틴캡슐30mg(둘록세틴염산염)_(33.7mg/1캡슐)",69,"N06AX21",1],["심발타캡슐30밀리그램(둘록세틴염산염)_(33.7mg/1캡슐)",47,"N06AX21",1],["듀로프렉스캡슐30밀리그램(둘록세틴염산염)_(33.7mg/1캡슐)",5,"N06AX21",1],["듀로센캡슐30밀리그램(둘록세틴염산염)_(33.7mg/1캡슐)",10,"N06AX21",1],["드록틴캡슐60mg(둘록세틴염산염)_(67.3mg/1캡슐)",1,"N06AX21",1],["듀로셉톨캡슐60밀리그램(둘록세틴염산염)_(67.29mg/1캡슐)",4,"N06AX21",1],["마이셀타캡슐60밀리그램(둘록세틴염산염)_(67.3mg/1캡슐)",3,"N06AX21",1],["투발타캡슐60밀리그램(둘록세틴염산염)_(67.3mg/1캡슐)",36,"N06AX21",1],["두셀라캡슐60밀리그램(둘록세틴염산염)_(67.3mg/1캡슐)",0,"N06AX21",1],["피엠에스둘록세틴캡슐60mg(둘록세틴염산염)_(67.3mg/1캡슐)",69,"N06AX21",1],["듀록타캡슐60밀리그램(둘록세틴염산염)_(67.3mg/1캡슐)",2,"N06AX21",1],["듀록틴캡슐60밀리그램(둘록세틴염산염)_(67.3mg/1캡슐)",85,"N06AX21",1],["두울세틴캡슐60밀리그램(둘록세틴염산염)_(67.3mg/1캡슐)",93,"N06AX21",1],["동광둘록세틴캡슐60밀리그램(둘록세틴염산염)_(67.3mg/1캡슐)",94,"N06AX21",1],["듀세타캡슐60밀리그램(둘록세틴염산염)_(67.3mg/1캡슐)",20,"N06AX21",1],["둘세린캡슐60밀리그램(둘록세틴염산염)_(67.3mg/1캡슐)",41,"N06AX21",1],["듀로스캡슐60밀리그램(둘록세틴염산염)_(67.3mg/1캡슐)",11,"N06AX21",1],["둘세틴캡슐60밀리그램(둘록세틴염산염)_(67.3mg/1캡슐)",54,"N06AX21",1],["심발타캡슐60밀리그램(둘록세틴염산염)_(67.3mg/1캡슐)",47,"N06AX21",1],["듀로프렉스캡슐60밀리그램(둘록세틴염산염)_(67.3mg/1캡슐)",5,"N06AX21",1],["듀로센캡슐60밀리그램(둘록세틴염산염)_(67.3mg/1캡슐)",10,"N06AX21",1],["팔리스펜서방정3mg(팔리페리돈)_(3mg/1정)",1,"N05AX13",5],["인베가서방정3밀리그램(팔리페리돈)_(3mg/1정)",19,"N05AX13",5],["팔리스펜서방정6mg(팔리페리돈)_(6mg/1정)",1,"N05AX13",5],["인베가서방정6밀리그램(팔리페리돈)_(6mg/1정)",19,"N05AX13",5],["팔리스펜서방정9mg(팔리페리돈)_(9mg/1정)",1,"N05AX13",5],["인베가서방정9밀리그램(팔리페리돈)_(9mg/1정)",19,"N05AX13",5],["파마블로난세린정2밀리그램_(2mg/1정)",3,"N05AX",5],["로나큐정2밀리그램(블로난세린)_(2mg/1정)",4,"N05AX",5],["로나센정2밀리그램(블로난세린)_(2mg/1정)",14,"N05AX",5],["로나큐정4밀리그램(블로난세린)_(4mg/1정)",4,"N05AX",5],["파마블로난세린정4밀리그램_(4mg/1정)",3,"N05AX",5],["로나센정4밀리그램(블로난세린)_(4mg/1정)",14,"N05AX",5],["로나큐정8밀리그램(블로난세린)_(8mg/1정)",4,"N05AX",5],["파마블로난세린정8밀리그램_(8mg/1정)",3,"N05AX",5],["로나센정8밀리그램(블로난세린)_(8mg/1정)",14,"N05AX",5],["아고틴정25밀리그램(아고멜라틴)_(25mg/1정)",4,"N06AX22",1],["데스프리서방정50밀리그램(데스벤라팍신숙신산염일수화물)_(75.885mg/1정)",36,"N06AX23",1],["파마데스벤라팍신서방정50밀리그램(데스벤라팍신숙신산염일수화물)_(75.885mg/1정)",3,"N06AX23",1],["프리스틱서방정50밀리그램(데스벤라팍신숙신산염일수화물)_(75.87mg/1정)",96,"N06AX23",1],["데스프리서방정100밀리그램(데스벤라팍신숙신산염일수화물)_(0.15177g/1정)",36,"N06AX23",1],["파마데스벤라팍신서방정100밀리그램(데스벤라팍신숙신산염일수화물)_(0.15177g/1정)",3,"N06AX23",1],["프리스틱서방정100밀리그램(데스벤라팍신숙신산염일수화물)_(0.15177g/1정)",96,"N06AX23",1],["에스벤서방정50밀리그램(데스벤라팍신벤조산염)_(73.185mg/1정)",1,"N06AX23",1],["프리넥사서방정50밀리그램(데스벤라팍신벤조산염)_(73.185mg/1정)",0,"N06AX23",1],["데스베라서방정50밀리그램(데스벤라팍신벤조산염)_(73.185mg/1정)",97,"N06AX23",1],["프리넥사서방정100밀리그램(데스벤라팍신벤조산염)_(0.14637g/1정)",0,"N06AX23",1],["에스벤서방정100밀리그램(데스벤라팍신벤조산염)_(0.14637g/1정)",1,"N06AX23",1],["데스베라서방정100밀리그램(데스벤라팍신벤조산염)_(0.14637g/1정)",97,"N06AX23",1],["프리넥사서방정25밀리그램(데스벤라팍신벤조산염)_(36.5925mg/1정)",0,"N06AX23",1],["에스벤서방정25밀리그램(데스벤라팍신벤조산염)_(36.5925mg/1정)",1,"N06AX23",1],["데스베라서방정25밀리그램(데스벤라팍신벤조산염)_(36.5925mg/1정)",97,"N06AX23",1],["데팍신서방정50밀리그램(데스벤라팍신)_(50mg/1정)",4,"N06AX23",1],["데팍신서방정100밀리그램(데스벤라팍신)_(0.1g/1정)",4,"N06AX23",1],["브린텔릭스정5밀리그램(보티옥세틴브롬화수소산염)_(6.355mg/1정)",88,"N06AX26",1],["브린텔릭스정10밀리그램(보티옥세틴브롬화수소산염)_(12.71mg/1정)",88,"N06AX26",1],["브린텔릭스정20밀리그램(보티옥세틴브롬화수소산염)_(25.42mg/1정)",88,"N06AX26",1],["데팍신서방정25밀리그램(데스벤라팍신)_(25mg/1정)",4,"N06AX23",1],["라투다정20밀리그램(루라시돈염산염)_(20mg/1정)",14,"N05AE05",5],["라투다정40밀리그램(루라시돈염산염)_(40mg/1정)",14,"N05AE05",5],["라투다정60밀리그램(루라시돈염산염)_(60mg/1정)",14,"N05AE05",5],["라투다정80밀리그램(루라시돈염산염)_(80mg/1정)",14,"N05AE05",5],["라투다정120밀리그램(루라시돈염산염)_(0.12g/1정)",14,"N05AE05",5],["노이로민정(세인트존스워트80%메탄올건조엑스)_(0.3g/1정)",98,"N06AX25",1],["모다닐정200밀리그램(모다피닐)_(0.2g/1정)",9,"N06BA07",0],["프로비질정200밀리그램(모다피닐)_(0.2g/1정)",99,"N06BA07",0],["아토목신캡슐10mg(아토목세틴염산염)_(11.43mg/1캡슐)",1,"N06BA09",0],["환인아토목세틴캡슐10밀리그램(아토목세틴염산염)_(11.43mg/1캡슐)",4,"N06BA09",0],["환인아토목세틴정10밀리그램(아토목세틴염산염)_(11.43mg/1정)",4,"N06BA09",0],["아토목신캡슐18mg(아토목세틴염산염)_(20.57mg/1캡슐)",1,"N06BA09",0],["환인아토목세틴캡슐18밀리그램(아토목세틴염산염)_(20.57mg/1캡슐)",4,"N06BA09",0],["환인아토목세틴정18밀리그램(아토목세틴염산염)_(20.57mg/1정)",4,"N06BA09",0],["아토목신캡슐25mg(아토목세틴염산염)_(28.57mg/1캡슐)",1,"N06BA09",0],["환인아토목세틴캡슐25밀리그램(아토목세틴염산염)_(28.57mg/1캡슐)",4,"N06BA09",0],["환인아토목세틴정25밀리그램(아토목세틴염산염)_(28.57mg/1정)",4,"N06BA09",0],["아토목신캡슐40밀리그램(아토목세틴염산염)_(45.71mg/1캡슐)",1,"N06BA09",0],["환인아토목세틴캡슐40밀리그램(아토목세틴염산염)_(45.71mg/1캡슐)",4,"N06BA09",0],["환인아토목세틴정40밀리그램(아토목세틴염산염)_(45.71mg/1정)",4,"N06BA09",0],["아토목신캡슐60mg(아토목세틴염산염)_(68.56mg/1캡슐)",1,"N06BA09",0],["환인아토목세틴캡슐60밀리그램(아토목세틴염산염)_(68.56mg/1캡슐)",4,"N06BA09",0],["환인아토목세틴정60밀리그램(아토목세틴염산염)_(68.56mg/1정)",4,"N06BA09",0],["아토목신캡슐80밀리그램(아토목세틴염산염)_(91.42mg/1캡슐)",1,"N06BA09",0],["환인아토목세틴캡슐80밀리그램(아토목세틴염산염)_(91.42mg/1캡슐)",4,"N06BA09",0],["환인아토목세틴정80밀리그램(아토목세틴염산염)_(91.42mg/1정)",4,"N06BA09",0],["아모닐정150밀리그램(아모다피닐(미분화))_(0.15g/1정)",1,"N06BA13",0],["누비질정150밀리그램(아모다피닐)_(0.15g/1정)",17,"N06BA13",0],["아모닐정250밀리그램(아모다피닐(미분화))_(0.25g/1정)",1,"N06BA13",0],["누비질정250밀리그램(아모다피닐)_(0.25g/1정)",17,"N06BA13",0],["토스팜정(토피소팜)_(50mg/1정)",5,"N05BA23",2],["이소탄정(토피소팜)_(50mg/1정)",0,"N05BA23",2],["토핌정(토피소팜)_(50mg/1정)",59,"N05BA23",2],["환인그란닥신정(토피소팜)_(50mg/1정)",4,"N05BA23",2],["인데놀정10mg(프로프라놀롤염산염)_(10mg/1정)",94,"C07AA05",6],["테프라정40밀리그램(프로프라놀롤염산염)_(40mg/1정)",100,"C07AA05",6],["인데놀정40mg(프로프라놀롤염산염)_(40mg/1정)",94,"C07AA05",6],["사데닌정(S-아데노실-L-메티오닌황산토실산염)_(0.384g/1정)",91,"N06AX",1],["부광미다졸람주사_(3mg/3mL)",14,"N05CD08",3],["바스캄주(미다졸람)_(3mg/3mL)",11,"N05CD08",3],["부광미다졸람주사_(5mg/5mL)",14,"N05CD08",3],["미다컴주5밀리그람(미다졸람)_(5mg/5mL)",6,"N05CD08",3],["바스캄주(미다졸람)_(5mg/5mL)",11,"N05CD08",3],["미졸람주1mg/ml(미다졸람)_(5mg/5mL)",12,"N05CD08",3],["부광미다졸람주사15밀리그램/3밀리리터_(15mg/3mL)",14,"N05CD08",3],["바스캄주15밀리그람(미다졸람)",11,"N05CD08",3],["미다컴주15밀리그람(미다졸람)_(15mg/3mL)",6,"N05CD08",3],["엔토발주100밀리그람(펜토바르비탈나트륨)_(0.1g/2mL)",0,"N05CA01",3],["오르필주사액(발프로산나트륨)_(0.15g/1.5mL)",14,"N03AG01",4],["오르필주사액(발프로산나트륨)_(0.3g/3mL)",14,"N03AG01",4],["올트릴주(발프로산나트륨)(수출명:뉴올트릴주(발프론산나트륨))_(0.4g/1병)",1,"N03AG01",4],["삼진디아제팜주_(10mg/2mL)",34,"N05BA01",2],["페리돌주(할로페리돌)_(5mg/1mL)",4,"N05AD01",5],["명인할로페리돌주사_(5mg/1mL)",1,"N05AD01",5],["할돌데카노아스주사(할로페리돌데카노에이트)_(70.52mg/1mL)",101,"N05AD01",5],["아티반주사(로라제팜)_(2mg/0.5mL)",65,"N05BA06",2],["삼진로라제팜주_(4mg/1mL)",34,"N05BA06",2],["아빌리파이메인테나주사300밀리그램(아리피프라졸일수화물)_(0.312g/1.5mL)",86,"N05AX12",5],["아빌리파이메인테나주사400밀리그램(아리피프라졸일수화물)_(0.416g/2mL)",86,"N05AX12",5],["아빌리파이아심투파이주사960밀리그램(아리피프라졸일수화물)_(0.96g/3.2mL)",86,"N05AX12",5],["아빌리파이아심투파이주사720밀리그램(아리피프라졸일수화물)_(0.72g/2.4mL)",86,"N05AX12",5],["인베가서스티나주사39mg(팔리페리돈팔미테이트)_(39mg/0.25mL)",19,"N05AX13",5],["인베가서스티나주사78mg(팔리페리돈팔미테이트)_(78mg/0.5mL)",19,"N05AX13",5],["인베가서스티나주사117mg(팔리페리돈팔미테이트)_(0.117g/0.75mL)",19,"N05AX13",5],["인베가서스티나주사156mg(팔리페리돈팔미테이트)_(0.156g/1mL)",19,"N05AX13",5],["인베가서스티나주사234mg(팔리페리돈팔미테이트)_(0.234g/1.5mL)",19,"N05AX13",5],["인베가트린자주사(팔리페리돈팔미테이트)_(0.273g/0.875mL)",19,"N05AX13",5],["인베가트린자주사(팔리페리돈팔미테이트)_(0.4103g/1.315mL)",19,"N05AX13",5],["인베가트린자주사(팔리페리돈팔미테이트)_(0.546g/1.75mL)",19,"N05AX13",5],["인베가트린자주사(팔리페리돈팔미테이트)_(0.819g/2.625mL)",19,"N05AX13",5],["인베가하피에라주사(팔리페리돈팔미테이트)_(1.092g/3.5mL)",19,"N05AX13",5],["인베가하피에라주사(팔리페리돈팔미테이트)_(1.56g/5mL)",19,"N05AX13",5],["리보트릴정(클로나제팜)_(0.5mg/1정)",37,"N03AE01",2],["환인클로나제팜정0.5밀리그램_(0.5mg/1정)",4,"N03AE01",2]]}</script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const pd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const hm=d=>pad(d.getHours())+':'+pad(d.getMinutes());
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const WD='일월화수목금토';
+const SLOTS=['아침','점심','저녁','취침 전','필요시'];
+const DEFT={'아침':'08:00','점심':'13:00','저녁':'19:00','취침 전':'23:00','필요시':''};
+const CATS=['ADHD','항우울제','항불안제','수면','기분조절제','항정신병제','기타'];
+const MET=[{k:'focus',n:'집중력',g:1},{k:'mood',n:'기분',g:1},{k:'energy',n:'활력',g:1},{k:'sleepy',n:'졸림',g:0},{k:'depress',n:'우울감',g:0},{k:'anxiety',n:'불안',g:0},{k:'appetite',n:'식욕 저하',g:0},{k:'heart',n:'두근거림',g:0},{k:'head',n:'두통·메스꺼움',g:0}];
+const LVL=['없음','약간','보통','꽤','매우'];
+const ci=(m,v)=>{v=Math.max(0,Math.min(4,Math.round(v)));return m.g?v:4-v};
+const GC=['#e5484d','#f08a3c','#f2c230','#9acb45','#2faa63'],GCT=['#c9302c','#c2621a','#9a7a00','#5a9420','#1f8a4c'];
+const PAL=['#e8553a','#3a64d8','#0f9a76','#d99400','#9b4bd6','#e0457b','#2a9bb8','#6b6875'];
+const TIERS=[{"n": "씨앗", "c": "#ff6b81", "i": "<path d=\"M12 5c4 2.5 5 8.5 0 14-5-5.5-4-11.5 0-14z\"/><path d=\"M12 8v9\" stroke=\"CUT\" stroke-width=\"1.6\" stroke-linecap=\"round\" fill=\"none\"/>"}, {"n": "새싹", "c": "#ff8a5b", "i": "<path d=\"M11.2 20v-7h1.6v7z\"/><path d=\"M12 13c-.5-4-3.5-6-8-5.5.4 4 3.4 6 8 5.5z\"/><path d=\"M12 12c.5-4 3.5-6 8-5.5-.4 4-3.4 6-8 5.5z\"/>"}, {"n": "떡잎", "c": "#f39c2b", "i": "<path d=\"M5 19C5 10 10 4.5 19.5 4.5 19.5 14 14 19 5 19z\"/><path d=\"M7 17l9-9\" stroke=\"CUT\" stroke-width=\"1.6\" stroke-linecap=\"round\" fill=\"none\"/>"}, {"n": "줄기", "c": "#d8a91c", "i": "<path d=\"M11.2 21V5h1.6v16z\"/><path d=\"M12 9.5c-.4-3-2.6-4.6-6-4.2.3 3 2.6 4.6 6 4.2z\"/><path d=\"M12 15c.4-3 2.6-4.6 6-4.2-.3 3-2.6 4.6-6 4.2z\"/><path d=\"M12 19.5c-.4-2.6-2.3-4-5.2-3.6.3 2.6 2.2 4 5.2 3.6z\"/>"}, {"n": "꽃봉오리", "c": "#7fbf3a", "i": "<path d=\"M11.2 21v-8h1.6v8z\"/><path d=\"M12 3.5c3.5 2.5 4.6 6.5 2.8 9.2-.8 1.2-1.7 1.6-2.8 1.6s-2-.4-2.8-1.6C7.4 10 8.5 6 12 3.5z\"/><path d=\"M12 18c-.4-2-2-3-4.4-2.7.3 2 1.9 3 4.4 2.7z\"/>"}, {"n": "꽃", "c": "#24b67a", "i": "<circle cx=\"12\" cy=\"6\" r=\"3.3\"/><circle cx=\"17.7\" cy=\"10.2\" r=\"3.3\"/><circle cx=\"15.5\" cy=\"16.8\" r=\"3.3\"/><circle cx=\"8.5\" cy=\"16.8\" r=\"3.3\"/><circle cx=\"6.3\" cy=\"10.2\" r=\"3.3\"/><circle cx=\"12\" cy=\"12\" r=\"2.6\" fill=\"CUT\"/>"}, {"n": "작은 나무", "c": "#22a9b8", "i": "<circle cx=\"12\" cy=\"9.5\" r=\"6\"/><path d=\"M10.8 14h2.4v7h-2.4z\"/>"}, {"n": "큰 나무", "c": "#3f8fe6", "i": "<path d=\"M12 2.5l5 6h-2.5l4 5.5h-3l4 5H4.5l4-5h-3l4-5.5H7z\"/><path d=\"M10.8 18h2.4v3.5h-2.4z\"/>"}, {"n": "열매", "c": "#8b6cf0", "i": "<path d=\"M12 8.2c-1.5-1.2-5.8-1.6-6.8 2.6-1 4.3 1.8 9.2 4.4 9.2 1 0 1.4-.5 2.4-.5s1.4.5 2.4.5c2.6 0 5.4-4.9 4.4-9.2-1-4.2-5.3-3.8-6.8-2.6z\"/><path d=\"M12 8.5c0-2 .6-3.6 2.2-4.8\" stroke=\"#fff\" stroke-width=\"1.6\" stroke-linecap=\"round\" fill=\"none\"/><path d=\"M12.3 6.5c1.2-2 3.5-2.6 5-2-.6 1.8-2.8 2.7-5 2z\"/>"}, {"n": "숲", "c": "#c05fd6", "i": "<circle cx=\"8\" cy=\"9.5\" r=\"4.8\"/><path d=\"M7 13h2v8H7z\"/><path d=\"M16.5 5l4 5.5h-2.2l3 4.5H11.7l3-4.5h-2.2z\"/><path d=\"M15.5 14h2v7h-2z\"/>"}];
+const tierOf=L=>TIERS[Math.min(TIERS.length-1,Math.floor((L-1)/3))];
+const cumXP=L=>{let x=0;for(let j=1;j<L;j++)x+=100+(j-1)*40;return x};
+function hexIcon(t,sz){const p='M12 1.6c.7 0 1.3.2 1.9.5l6.6 3.8c1.2.7 1.9 2 1.9 3.3v7.6c0 1.4-.7 2.6-1.9 3.3l-6.6 3.8c-1.2.7-2.6.7-3.8 0l-6.6-3.8C2.3 19.4 1.6 18.2 1.6 16.8V9.2c0-1.4.7-2.6 1.9-3.3l6.6-3.8c.6-.3 1.2-.5 1.9-.5z';
+  return `<svg class="hex" width="${sz}" height="${sz}" viewBox="0 0 24 25" aria-hidden="true"><path d="${p}" fill="${t.c}"/><g transform="translate(4.6 5.1) scale(.62)" fill="#fff">${t.i.replace(/CUT/g,t.c)}</g></svg>`}
+
+const DRUGS=(()=>{let J={c:[],r:[]};try{J=JSON.parse(document.getElementById('drugdb').textContent)}catch(e){}
+  const out=J.r.map(([full,c,a,k])=>{const u=full.indexOf('_'),base=u>=0?full.slice(0,u):full,st=u>=0?full.slice(u+1).replace(/^\(|\)$/g,''):'';
+    let ing=(base.match(/\(([^()\[\]]+)\)/)||[])[1]||'';if(!ing&&st.includes(','))ing=st.split(',')[0];
+    return{n:base.replace(/\s*[\[(].*$/,'').trim()||base,i:ing.replace(/^수출명:.*/,''),s:st.replace(/^[^,]*,\s*/,''),co:J.c[c]||'',a,c:CATS[k]||'기타'}});
+  return out.concat([{n:'인튜니브서방정',i:'구안파신염산염',s:'',co:'',a:'',c:'ADHD',x:1},{n:'서카딘서방정',i:'멜라토닌',s:'',co:'',a:'',c:'수면',x:1}])})();
+
+/* ---------- storage: this browser first, then the account (private per person) ---------- */
+let S={meds:[],logs:[],rx:[],settings:{notify:true}};
+const K='bogyak.v1';
+try{const o=JSON.parse(localStorage.getItem(K)||'null');if(o&&Array.isArray(o.meds))S={meds:o.meds,logs:o.logs||[],rx:o.rx||[],settings:{...S.settings,...(o.settings||{})}}}catch(e){}
+let fullAt=0;const lsSave=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){if(!DB&&Date.now()-fullAt>4000){fullAt=Date.now();setTimeout(()=>toast('저장 공간이 부족해서 저장하지 못했어요. 백업한 뒤 처방전 사진을 줄여 주세요.'),50)}}};
+let DB=null,BASE='',ROOT='',SYNC='이 기기에 저장 중';
+const LISTS=['meds','logs','rx'],dirty=new Set(),gone=new Set();
+async function put(k,it){lsSave();if(!DB){dirty.add(k+'|'+it.id);gone.delete(k+'|'+it.id);return}
+  try{await DB.collection(BASE+k).doc(it.id).set(it)}catch(e){toast('계정 저장에 실패했어요. 이 기기에는 남아 있어요.')}}
+async function rm(k,id){lsSave();if(!DB){gone.add(k+'|'+id);dirty.delete(k+'|'+id);return}
+  try{await DB.collection(BASE+k).doc(id).delete()}catch(e){toast('계정에서 삭제하지 못했어요.')}}
+async function saveSet(){lsSave();if(DB)try{await DB.collection(ROOT).doc('settings').set(S.settings)}catch(e){}}
+async function cloud(){
+  const sync=t=>{SYNC=t;const e=$('#sync');if(e)e.textContent=t};
+  if(!window.claude||!window.claude.use){sync('이 기기 브라우저에만 저장 중');return}
+  try{
+    const db=await claude.use('db'),u=await claude.use('user');
+    if(!db||!u){sync('이 기기 브라우저에만 저장 중');return}
+    const id=await u.id();if(!id){sync('이 기기 브라우저에만 저장 중');return}
+    BASE='data/users/'+id+'/lists/';ROOT='data/users/'+id;
+    const snaps=await Promise.all(LISTS.map(k=>db.collection(BASE+k).get()));
+    const st=await db.collection(ROOT).doc('settings').get();
+    const cached=snaps.some(s=>s.metadata&&s.metadata.fromCache),empty=snaps.every(s=>!s.docs.length);
+    DB=db;
+    if(empty&&!cached){for(const k of LISTS)for(const it of S[k])await put(k,it);await saveSet()}
+    else{
+      LISTS.forEach((k,i)=>{const m=new Map(snaps[i].docs.map(d=>{const v={...d.data()};return[v.id,v]}));
+        for(const it of S[k])if(dirty.has(k+'|'+it.id))m.set(it.id,it);
+        for(const g of gone){const[gk,gi]=g.split('|');if(gk===k)m.delete(gi)}
+        S[k]=[...m.values()]});
+      if(st.exists)S.settings={...S.settings,...st.data()};
+      lsSave();
+      for(const key of dirty){const[k,i]=key.split('|');const it=S[k].find(x=>x.id===i);if(it)await put(k,it)}
+      for(const key of gone){const[k,i]=key.split('|');await rm(k,i)}
+    }
+    dirty.clear();gone.clear();sync('내 계정에 비공개로 저장 중');render();autoSnap();
+  }catch(e){DB=null;sync('이 기기 브라우저에만 저장 중')}
+}
+
+/* ---------- derived ---------- */
+const medById=id=>S.meds.find(m=>m.id===id);
+const actMeds=()=>S.meds.filter(m=>m.active!==false);
+const doseId=(d,m,s)=>`d_${d}_${m}_${s}`.replace(/\s/g,'');
+const taken=(m,s,d)=>S.logs.some(l=>l.id===doseId(d,m,s));
+const statusLogs=()=>S.logs.filter(l=>l.type==='status');
+function xpInfo(){let xp=S.rx.length*15;for(const l of S.logs)xp+=l.type==='status'?20+(l.note?10:0):5;
+  let L=1,need=100,rest=xp;while(rest>=need){rest-=need;L++;need=100+(L-1)*40}
+  const t=tierOf(L);return{xp,L,rest,need,tier:t,title:t.n}}
+function streak(){const ds=new Set(S.logs.map(l=>l.date));const d=new Date();if(!ds.has(ymd(d)))d.setDate(d.getDate()-1);let n=0;while(ds.has(ymd(d))){n++;d.setDate(d.getDate()-1)}return n}
+
+/* ---------- ui ---------- */
+const U={day:'',wk:0,view:'today',lf:'all',per:'w',off:0,sm:['focus','sleepy','depress'],smed:'all',q:'',cat:'전체'};
+let F=null,CH=null;
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),2600)}
+function header(){const x=xpInfo(),t=new Date();
+  $('#today-lab').textContent=`${t.getMonth()+1}월 ${t.getDate()}일 ${WD[t.getDay()]}요일`;
+  $('#lvchip').innerHTML=`<span class="lvt">${hexIcon(x.tier,30)}<span><b>Lv.${x.L}</b> <span style="font-size:13px">${esc(x.title)}</span></span></span><div class="lvbar"><i style="width:${Math.round(x.rest/x.need*100)}%"></i></div>`}
+function scoreChips(sc){return MET.filter(m=>sc&&sc[m.k]!=null).map(m=>{const c=GC[ci(m,sc[m.k])];return `<span style="background:${c}40;box-shadow:inset 3px 0 0 ${c}">${m.n} ${sc[m.k]}</span>`}).join('')}
+function medNames(ids){return(ids||[]).map(i=>medById(i)?.name).filter(Boolean).map(esc).join(', ')||'약 선택 안 함'}
+function entry(l,edit=true){return `<div class="ent"><div class="hd"><span class="t">${esc(l.time||'')}</span><span class="mut" style="text-align:right">${medNames(l.medIds)}</span></div>
+  <div class="sc">${scoreChips(l.sc)}</div>${l.note?`<p class="note">${esc(l.note)}</p>`:''}
+  ${edit?`<div class="row" style="margin-top:6px"><button class="btn" style="min-height:36px;font-size:14px" data-act="rec-open" data-id="${esc(l.id)}">수정</button><button class="btn" style="min-height:36px;font-size:14px" data-act="log-del" data-id="${esc(l.id)}">삭제</button></div>`:''}</div>`}
+
+const shortName=n=>{const x=String(n||'').replace(/\s*\d.*$/,'').trim();return x.length>=2?x:n};
+function formOf(n){n=String(n||'');return /캡슐|캅셀/.test(n)?'캡슐':/서방정/.test(n)?'서방정':/오디|구강붕해|확산정|츄어블/.test(n)?'구강붕해·씹는 정':/시럽/.test(n)?'시럽':/주사|주\b/.test(n)?'주사':/정/.test(n)?'정제':''}
+function strOf(m){if(m.dose)return m.dose;const r=String(m.name||'').match(/(\d+(?:\.\d+)?)\s*(밀리그램|밀리그람|mg|㎎|그램|g)/i);return r?r[1]+(/그램$|^g$/i.test(r[2])&&!/밀리/.test(r[2])?' g':' mg'):''}
+function pillSvg(m){const c=esc(m.color||'#d9b630');return `<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="${c}"/><g transform="rotate(-45 20 20)"><rect x="7" y="14" width="26" height="12" rx="6" fill="none" stroke="#fff" stroke-width="2.6"/><path d="M20 14h-7a6 6 0 0 0 0 12h7z" fill="#fff"/></g></svg>`}
+function dayGroups(){const ms=actMeds();return SLOTS.map(s=>[s,ms.filter(m=>(m.slots||[]).includes(s)).map(m=>({m,s}))]).filter(([s,it])=>s!=='필요시'||it.length)}
+function weekStrip(d){const t=new Date(),today=ymd(t),s=new Date(t.getFullYear(),t.getMonth(),t.getDate()-t.getDay()+7*U.wk),gs=dayGroups(),e=new Date(s.getFullYear(),s.getMonth(),s.getDate()+6);
+  return `<div class="wkh"><button data-act="wk" data-d="-1" aria-label="이전 주">‹</button><b>${s.getMonth()+1}월 ${s.getDate()}일 – ${e.getMonth()+1}월 ${e.getDate()}일</b><button data-act="wk" data-d="1" aria-label="다음 주" ${U.wk>=0?'disabled style="opacity:.25"':''}>›</button></div><div class="week">${[...Array(7)].map((_,i)=>{const x=new Date(s.getFullYear(),s.getMonth(),s.getDate()+i),k=ymd(x);
+    let need=0,got=0;for(const[sl,it]of gs){if(sl==='필요시')continue;for(const{m}of it){need++;if(taken(m.id,sl,k))got++}}
+    return `<button class="day${k===d?' on':''}${k===today?' today':''}" data-act="day" data-d="${k}" aria-label="${x.getMonth()+1}월 ${x.getDate()}일"><small class="${i===0?'sun':''}">${WD[i]}</small><b>${x.getDate()}</b><i class="${need&&got>=need?'full':got?'part':''}"></i></button>`}).join('')}</div>`}
+const ABBR={focus:'집',mood:'기',energy:'활',sleepy:'졸',depress:'우',anxiety:'불',appetite:'식',heart:'두',head:'통'};
+function compactList(L){return `<div class="ceh"><span></span><span class="dots">${MET.map((m,i)=>(i===3?'<s></s>':'')+`<b title="${m.n}">${ABBR[m.k]}</b>`).join('')}</span><span class="mut">눌러서 자세히</span></div>`+L.map(l=>`<details class="ce"><summary><span class="t">${esc(l.time||'')}</span><span class="dots" aria-hidden="true">${MET.map((m,i)=>{const v=l.sc&&l.sc[m.k];return (i===3?'<s></s>':'')+(v==null?'<i></i>':`<i style="background:${GC[ci(m,v)]}"></i>`)}).join('')}</span><span class="nt">${l.note?'“'+esc(l.note)+'”':''}</span></summary>
+  <div class="ceb"><span class="mut">${medNames(l.medIds)}</span><div class="sc">${scoreChips(l.sc)}</div>${l.note?`<p class="note">${esc(l.note)}</p>`:''}<div class="row" style="margin-top:8px"><button class="btn" style="min-height:36px;font-size:14px" data-act="rec-open" data-id="${esc(l.id)}">수정</button><button class="btn" style="min-height:36px;font-size:14px" data-act="log-del" data-id="${esc(l.id)}">삭제</button></div></div></details>`).join('')}
+function vToday(){const today=ymd(new Date()),d=U.day||today,future=d>today,dt=pd(d);
+  if(!S.meds.length)return `<section><div class="empty"><h2 style="font-size:24px;color:var(--ink)">약통이 비어 있어요</h2><p>복용 중인 약을 먼저 추가하면 시간별 복용 목록과 알림이 만들어져요.</p><div class="row"><a class="btn pri" href="#meds" style="display:inline-flex;align-items:center;text-decoration:none">약 검색해서 추가</a><button class="btn" data-act="med-new">직접 입력</button></div></div>
+  <button class="cta" data-act="rec-open">약 없이 상태만 기록하기</button></section>`;
+  const gs=dayGroups(),logs=statusLogs().filter(l=>l.date===d).sort((a,b)=>b.ts-a.ts);
+  const doseAt=(m,s)=>S.logs.find(l=>l.id===doseId(d,m.id,s));
+  const grp=gs.map(([sl,it])=>{const done=it.length&&it.every(({m})=>taken(m.id,sl,d)),tm=it.map(({m})=>(m.times||{})[sl]).filter(Boolean).sort()[0]||'';
+    return `<div class="cell${done?' done':''}"><h3>${sl}<span>${esc(tm)}</span></h3>${it.length?it.map(({m})=>{const l=doseAt(m,sl),sub=[formOf(m.name),strOf(m)].filter(Boolean).join(', ');return `<div class="mr${l?' tk':''}"><span class="pic">${pillSvg(m)}</span><div><b>${esc(shortName(m.name))}</b><span class="mut">${esc(sub||m.ingr||'')}${l?` · ${esc(l.time)}`:''}</span></div></div>`}).join('')+`<button class="allbtn${done?' on':''}" data-act="dose-grp" data-k="${sl}" aria-pressed="${!!done}" ${future?'disabled':''}>${done?'✓ 복용 완료':'모두 복용'}</button>`:'<p class="none">이 시간엔 약이 없어요</p>'}</div>`}).join('');
+  return `${weekStrip(d)}<section><div class="sh"><h2>${d===today?'오늘':`${dt.getMonth()+1}월 ${dt.getDate()}일`} 복용</h2><span class="mut">${d===today?nextDose():future?'아직 오지 않은 날이에요':''}</span></div><div class="org">${grp}</div>
+  ${future?'':'<button class="cta" data-act="rec-open">지금 상태 기록하기</button>'}</section>
+  <section><div class="sh"><h2>${d===today?'오늘의':'이날의'} 기록</h2><a class="mut" href="#log">전체 보기</a></div>${logs.length?compactList(logs):'<div class="empty">약을 먹고 한두 시간 뒤, 집중력이나 졸림이 어땠는지 남겨 보세요.</div>'}</section>`}
+function nextDose(){const now=hm(new Date()),d=ymd(new Date());let best=null;
+  for(const m of actMeds())for(const s of m.slots||[]){const t=(m.times||{})[s];if(t&&t>=now&&!taken(m.id,s,d)&&(!best||t<best.t))best={t,n:m.name}}
+  return best?`다음 복용 ${best.t}`:'오늘 남은 복용 없음'}
+function lvCard(){const x=xpInfo(),st=streak(),n=statusLogs().length,nx=tierOf(Math.min(30,Math.floor((x.L-1)/3)*3+4));
+  const B=[['3일 연속',st>=3],['7일 연속',st>=7],['30일 연속',st>=30],['상태 기록 10회',n>=10],['50회',n>=50],['100회',n>=100],['처방전 보관',S.rx.length>0]];
+  const toNext=x.L>=28?'':`${nx.n}까지 레벨 ${Math.floor((x.L-1)/3)*3+4-x.L}개 남음 · `;
+  return `<section class="card" style="margin-bottom:14px"><div class="lvcard">${hexIcon(x.tier,64)}<div><div class="row" style="justify-content:space-between;align-items:baseline"><b style="font-size:18px">Lv.${x.L} ${esc(x.title)}</b><span class="mut">누적 ${x.xp.toLocaleString()} XP</span></div><div class="xp"><i style="width:${Math.round(x.rest/x.need*100)}%;background:${x.tier.c}"></i></div><span class="mut">${toNext}다음 레벨까지 ${x.need-x.rest} XP · 연속 ${st}일</span></div></div>
+  <div class="badges">${B.map(([t,g])=>`<span class="badge${g?' got':''}">${g?'★ ':''}${t}</span>`).join('')}</div>
+  <p class="mut" style="margin:10px 0 0">상태 기록 +20 · 한 줄 일기 +10 · 복약 체크 +5 · 처방전 +15</p></section>`}
+function lvGuide(){const x=xpInfo(),cur=Math.floor((x.L-1)/3);
+  openSheet(`<h2>레벨 안내</h2>${lvCard()}${TIERS.map((t,i)=>{const a=i*3+1,b=i===TIERS.length-1?'':i*3+3;
+    return `<div class="tr-row${i===cur?' cur':''}">${hexIcon(t,48)}<b>${t.n}</b><span><b>레벨 ${a}${b?'~'+b:'~'}</b><small>${i===0?'시작':cumXP(a).toLocaleString()+' XP부터'}</small></span></div>`}).join('')}
+  <div class="foot"><button class="btn" data-act="close">닫기</button></div>`)}
+
+function vLog(){const f=U.lf;let L=S.logs.slice().sort((a,b)=>b.ts-a.ts);if(f!=='all')L=L.filter(l=>l.type===f);
+  const by={};for(const l of L)(by[l.date]=by[l.date]||[]).push(l);
+  const days=Object.keys(by).sort().reverse().slice(0,60);
+  return `<section><div class="sh"><h2>기록</h2><button class="btn pri" data-act="rec-open">+ 상태 기록</button></div>
+  <div class="seg" style="margin-bottom:14px">${[['all','전체'],['status','상태·일기'],['dose','복약 체크']].map(([k,n])=>`<button class="${f===k?'on':''}" data-act="lf" data-k="${k}">${n}</button>`).join('')}</div>
+  ${days.length?days.map(d=>{const dt=pd(d),it=by[d],doses=it.filter(l=>l.type==='dose'),sts=it.filter(l=>l.type==='status');
+    return `<div class="card" style="margin-bottom:12px"><div class="sh" style="margin:0"><h3 style="font-size:20px">${dt.getMonth()+1}월 ${dt.getDate()}일 (${WD[dt.getDay()]})</h3><span class="mut">${doses.length?`복약 ${doses.length}회`:''}</span></div>
+    ${sts.map(l=>entry(l)).join('')}${f==='dose'?`<div class="sc">${doses.map(l=>`<span>${esc(l.slot)} · ${esc(medById(l.medId)?.name||'삭제된 약')}</span>`).join('')}</div>`:''}</div>`}).join('')+(Object.keys(by).length>60?'<p class="mut">최근 60일만 보여요. 전체는 백업 파일에 있어요.</p>':'')
+  :'<div class="empty">아직 기록이 없어요. 오늘 탭에서 약을 체크하거나 상태를 남겨 보세요.</div>'}</section>`}
+
+/* ---------- stats ---------- */
+function range(){const t=new Date(),o=U.off;
+  if(U.per==='w'){const s=new Date(t.getFullYear(),t.getMonth(),t.getDate()-((t.getDay()+6)%7)-7*o);
+    const b=[...Array(7)].map((_,i)=>{const x=new Date(s.getFullYear(),s.getMonth(),s.getDate()+i);return{pre:ymd(x),lab:WD[x.getDay()],days:[x]}});
+    const e=b[6].days[0];return{b,label:`${s.getMonth()+1}.${s.getDate()} – ${e.getMonth()+1}.${e.getDate()}`}}
+  if(U.per==='m'){const s=new Date(t.getFullYear(),t.getMonth()-o,1),n=new Date(s.getFullYear(),s.getMonth()+1,0).getDate();
+    return{b:[...Array(n)].map((_,i)=>{const x=new Date(s.getFullYear(),s.getMonth(),i+1);return{pre:ymd(x),lab:String(i+1),days:[x]}}),label:`${s.getFullYear()}년 ${s.getMonth()+1}월`}}
+  const y=t.getFullYear()-o;
+  return{b:[...Array(12)].map((_,i)=>{const n=new Date(y,i+1,0).getDate();return{pre:`${y}-${pad(i+1)}`,lab:(i+1)+'월',days:[...Array(n)].map((_,j)=>new Date(y,i,j+1))}}),label:`${y}년`}}
+function vStats(){const R=range(),first=R.b[0].pre,last=R.b[R.b.length-1].pre+'~';
+  const inR=l=>l.date>=first&&l.date<=last;
+  const sel=l=>U.smed==='all'||(l.medIds||[]).includes(U.smed)||l.medId===U.smed;
+  const E=statusLogs().filter(l=>inR(l)&&sel(l));
+  const avg=(arr,k)=>{const v=arr.map(l=>l.sc&&l.sc[k]).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
+  CH={labels:R.b.map(b=>b.lab),series:U.sm.map((k,i)=>({k,c:PAL[i],v:R.b.map(b=>avg(E.filter(l=>l.date.startsWith(b.pre)),k))}))};
+  const today=ymd(new Date());let exp=0;const ms=U.smed==='all'?actMeds():actMeds().filter(m=>m.id===U.smed);
+  for(const b of R.b)for(const x of b.days){const dx=ymd(x);if(dx<=today)for(const m of ms)if(!m.created||dx>=m.created)exp+=(m.slots||[]).filter(s=>s!=='필요시').length}
+  const tk=S.logs.filter(l=>l.type==='dose'&&inR(l)&&l.slot!=='필요시'&&ms.some(m=>m.id===l.medId)).length;
+  const rate=exp?Math.min(100,Math.round(tk/exp*100)):null,days=new Set(E.map(l=>l.date)).size;
+  const all=MET.map(m=>({...m,a:avg(E,m.k)})).filter(m=>m.a!=null);
+  const topBad=all.filter(m=>!m.g).sort((a,b)=>b.a-a.a)[0];
+  const k0=U.sm[0],m0=MET.find(m=>m.k===k0);
+  const per=S.meds.map(m=>({m,a:avg(E.filter(l=>(l.medIds||[]).includes(m.id)),k0)})).filter(x=>x.a!=null);
+  const notes=E.filter(l=>l.note).sort((a,b)=>b.ts-a.ts).slice(0,12);
+  return `<section><div class="sh"><h2>상태 통계</h2></div>
+  <div class="seg">${[['w','주간'],['m','월간'],['y','연간']].map(([k,n])=>`<button class="${U.per===k?'on':''}" data-act="per" data-k="${k}">${n}</button>`).join('')}</div>
+  <div class="pnav"><button data-act="off" data-d="1" aria-label="이전">‹</button><b class="num" style="font-size:22px">${R.label}</b><button data-act="off" data-d="-1" aria-label="다음" ${U.off<=0?'disabled style="opacity:.3"':''}>›</button></div>
+  <select data-ch="smed" aria-label="약 선택"><option value="all">모든 약</option>${S.meds.map(m=>`<option value="${esc(m.id)}" ${U.smed===m.id?'selected':''}>${esc(m.name)}</option>`).join('')}</select>
+  <div class="tiles"><div class="tile"><span class="mut">상태 기록</span><div class="num">${E.length}회</div></div><div class="tile"><span class="mut">기록한 날</span><div class="num">${days}일</div></div>
+  <div class="tile"><span class="mut">복약 체크율</span><div class="num">${rate==null?'–':rate+'%'}</div></div><div class="tile"><span class="mut">가장 잦은 불편</span><div class="num" style="font-size:22px">${topBad&&topBad.a>0?esc(topBad.n):'–'}</div></div></div>
+  <div class="chips" style="margin-top:4px">${MET.map(m=>`<button class="${U.sm.includes(m.k)?'on':''}" data-act="sm" data-k="${m.k}">${m.n}</button>`).join('')}</div>
+  <div class="legend">${CH.series.map(s=>`<span><i style="background:${s.c}"></i>${MET.find(m=>m.k===s.k).n}</span>`).join('')}<span class="mut">0 없음 – 4 매우</span></div>
+  <div class="fig" id="chartbox">${E.length?'<svg id="chart" role="img" aria-label="기간별 상태 평균 추이"></svg>':'<p class="mut" style="padding:90px 20px;text-align:center;margin:0">이 기간엔 상태 기록이 없어요</p>'}</div>
+  <p class="mut" style="margin:6px 0 0">복약 체크율은 약을 추가한 날부터, 지금 복용 일정 기준(필요시 제외)으로 계산해요.</p></section>
+  ${all.length?`<section><div class="sh"><h2>기간 평균</h2></div><div class="bars">${all.map(m=>`<div class="br"><span>${m.n}</span><div class="tr"><i style="width:${m.a/4*100}%;background:${m.g?'var(--blue)':'var(--warn)'}"></i></div><span class="v">${m.a.toFixed(1)}</span></div>`).join('')}</div></section>`:''}
+  ${per.length>1?`<section><div class="sh"><h2>약별 ${m0.n}</h2></div><div class="bars">${per.map(x=>`<div class="br"><span>${esc(x.m.name)}</span><div class="tr"><i style="width:${x.a/4*100}%;background:${esc(x.m.color)}"></i></div><span class="v">${x.a.toFixed(1)}</span></div>`).join('')}</div><p class="mut">같은 날 함께 먹은 약은 서로의 기록에 같이 잡혀요.</p></section>`:''}
+  ${notes.length?`<section><div class="sh"><h2>한 줄 일기</h2></div>${notes.map(l=>`<div class="ent"><span class="mut">${l.date.slice(5).replace('-','.')} ${esc(l.time)}</span><p class="note" style="margin-top:2px">${esc(l.note)}</p></div>`).join('')}</section>`:''}`}
+function drawChart(){const s=$('#chart');if(!s||!CH)return;const W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
+  const L=28,Rr=12,T=14,B=26,iw=W-L-Rr,ih=H-T-B,n=CH.labels.length;
+  const x=i=>L+(n===1?iw/2:i*iw/(n-1)),y=v=>T+ih-v/4*ih;
+  let g='';for(let v=0;v<=4;v++)g+=`<line class="gl" x1="${L}" x2="${W-Rr}" y1="${y(v)}" y2="${y(v)}"/><text class="yl" x="${L-8}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+  const step=n<=7?1:n<=12?(W<520?2:1):(W<520?7:5);
+  CH.labels.forEach((t,i)=>{if(i%step===0)g+=`<text class="xl" x="${x(i)}" y="${H-8}" text-anchor="middle">${t}</text>`});
+  for(const se of CH.series){let d='',pen=false;se.v.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1);pen=true});
+    g+=`<path d="${d}" fill="none" stroke="${se.c}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+    se.v.forEach((v,i)=>{if(v!=null)g+=`<circle cx="${x(i)}" cy="${y(v)}" r="${n>14?3:4.5}" fill="${se.c}"/>`})}
+  s.innerHTML=g}
+const ro=new ResizeObserver(()=>drawChart());
+
+/* ---------- meds ---------- */
+function vMeds(){return `<section><div class="sh"><h2>내 약</h2><button class="btn pri" data-act="med-new">+ 직접 추가</button></div>${S.meds.length?'<p class="mut" style="margin:-6px 0 4px">약을 왼쪽으로 밀거나 누르면 메모·편집이 나와요</p>':''}
+  ${S.meds.length?S.meds.map(m=>`<div class="swipe"><div class="med${m.active===false?' off':''}" data-act="swipe"><span class="sw">${pillSvg(m)}</span><div><b>${esc(m.name)} ${m.dose?`<span class="mut">${esc(m.dose)}</span>`:''}</b><span class="mut">${esc(m.ingr||'성분 미입력')} · ${esc(m.cat||'기타')}</span><br><span class="mut">${(m.slots||[]).map(s=>esc(s)+((m.times||{})[s]?' '+esc(m.times[s]):'')).join(' · ')||'복용 시간 없음'}${m.active===false?' · 중단됨':''}</span>${m.howto?`<span class="howto"><b>복용법</b> ${esc(m.howto)}</span>`:''}${(m.notes||[]).length?(()=>{const n=m.notes.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts)[0];return `<button class="mnote" data-act="note-open" data-id="${esc(m.id)}">${ntTag(n.tag)}<span>${esc(n.date.slice(5).replace('-','.'))}</span>${esc(n.text)}${m.notes.length>1?`<em>외 ${m.notes.length-1}개</em>`:''}</button>`})():''}</div></div><div class="acts"><button class="a-note" data-act="note-open" data-id="${esc(m.id)}">메모${(m.notes||[]).length?`<small>${m.notes.length}</small>`:''}</button><button class="a-edit" data-act="med-edit" data-id="${esc(m.id)}">편집</button></div></div>`).join('')
+  :'<div class="empty">아래에서 검색하거나 직접 추가해 주세요.</div>'}</section>
+  <section><div class="sh"><h2>약 검색</h2></div>
+  <input type="search" id="q" placeholder="제품명, 성분명, 제약사 (예: 유니작, 아토목세틴)" value="${esc(U.q)}" autocomplete="off">
+  <div class="chips" style="margin:10px 0">${['전체',...CATS].map(c=>`<button class="${U.cat===c?'on':''}" data-act="cat" data-k="${c}">${c}</button>`).join('')}</div>
+  <div id="dres">${dres()}</div>
+  <p class="mut">약 목록 출처: 건강보험심사평가원 「ATC코드 매핑 목록」(2026.7.31 기준, 공공데이터포털). 정신건강의학과에서 쓰이는 분류(ADHD·항우울제·항불안제·수면제·기분조절제·항정신병제 등)만 골라 담았어요. 낱알 사진과 허가 정보는 의약품안전나라에서 확인하고, 용량과 복용법은 처방한 의사·약사의 안내를 따르세요.</p></section>`}
+function dres(){const q=U.q.replace(/\s/g,'').toLowerCase();
+  const all=DRUGS.map((d,idx)=>({...d,idx})).filter(d=>(U.cat==='전체'||d.c===U.cat)&&(!q||(d.n+d.i+d.co).replace(/\s/g,'').toLowerCase().includes(q)));
+  const r=all.slice(0,40),link=n=>`https://nedrug.mfds.go.kr/searchDrug?itemName=${encodeURIComponent(n)}`;
+  return `<p class="mut" style="margin:0 0 4px">${all.length}개 제품${all.length>40?' 중 40개 · 이름이나 용량을 더 입력해 보세요':''}</p>`+(r.length?r.map(d=>`<div class="res"><div class="row" style="flex-wrap:nowrap"><div><b>${esc(d.n)}</b> <span class="tag">${esc(d.c)}</span><br><span class="mut">${esc(d.i||'성분 표기 없음')}${d.s?' · 함량 '+esc(d.s):''}${d.co?' · '+esc(d.co):''}${d.x?' · 앱 참고 목록':''}</span></div><button class="btn" style="flex:none" data-act="db-add" data-i="${d.idx}">추가</button></div><a href="${link(d.n.replace(/[0-9].*$/,'')||d.n)}" target="_blank" rel="noopener">의약품안전나라에서 보기 ↗</a></div>`).join('')
+    :`<div class="empty">목록에 없어요.</div>`)+(U.q?`<p><a href="${link(U.q)}" target="_blank" rel="noopener" style="color:var(--blue)">‘${esc(U.q)}’ 의약품안전나라에서 검색 ↗</a> · <button class="btn" style="min-height:36px" data-act="med-new" data-name="${esc(U.q)}">이 이름으로 직접 추가</button></p>`:'')}
+const NT=[{k:'how',n:'복용법',c:'#3a64d8'},{k:'side',n:'부작용',c:'#e5484d'},{k:'better',n:'호전',c:'#2faa63'},{k:'etc',n:'기타',c:'#8a8578'}];
+const ntOf=k=>NT.find(t=>t.k===k)||NT[3];
+const ntTag=k=>{const t=ntOf(k);return `<span class="ntag" style="--tc:${t.c}">${t.n}</span>`};
+function noteSheet(id){const m=medById(id);if(!m)return;if(!F||F.kind!=='note'||F.id!==id)F={kind:'note',id,tag:'side',flt:'all'};
+  const all=(m.notes||[]).slice().sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts),L=F.flt==='all'?all:all.filter(n=>(n.tag||'etc')===F.flt);
+  openSheet(`<h2>${esc(shortName(m.name))} 메모</h2>
+  <div class="pin"><label class="fl" for="nhow" style="margin-top:0">고정 메모 · 복용법</label><textarea id="nhow" placeholder="예: 아침 식후 1정. 자몽주스는 피하기." style="min-height:64px">${esc(m.howto||'')}</textarea><button class="btn" data-act="howto-save" style="margin-top:6px;min-height:38px;font-size:14px">고정 메모 저장</button></div>
+  <span class="fl">새 메모</span><div class="chips" style="flex-wrap:wrap;margin-bottom:8px">${NT.map(t=>`<button class="tagc${F.tag===t.k?' on':''}" style="--tc:${t.c}" data-act="note-tag" data-k="${t.k}">${t.n}</button>`).join('')}</div>
+  <textarea id="ntx" placeholder="예: 오후 늦게 먹으면 밤에 잠이 잘 안 옴." style="min-height:80px">${esc(F.draft||'')}</textarea>
+  <div class="row" style="flex-wrap:nowrap;margin-top:8px"><input type="date" id="ntd" value="${ymd(new Date())}" aria-label="메모 날짜" style="flex:1"><button class="btn pri" data-act="note-add" style="flex:none">메모 추가</button></div>
+  <div class="chips" style="margin-top:18px">${[{k:'all',n:'전체'},...NT].map(t=>{const c=t.k==='all'?all.length:all.filter(n=>(n.tag||'etc')===t.k).length;return `<button class="${F.flt===t.k?'on':''}" data-act="note-flt" data-k="${t.k}">${t.n} ${c}</button>`}).join('')}</div>
+  <div>${L.length?L.map(n=>`<div class="nt-item"><div class="hd"><span>${ntTag(n.tag)} <b>${esc(pd(n.date).getFullYear())}. ${esc(n.date.slice(5).replace('-','.'))}</b></span><button class="btn" style="min-height:34px;font-size:13px" data-act="note-del" data-n="${esc(n.id)}">삭제</button></div><p>${esc(n.text)}</p></div>`).join(''):'<div class="empty" style="margin-top:10px">메모가 없어요.</div>'}</div>
+  <div class="foot"><button class="btn" data-act="close">닫기</button></div>`);
+  const tx=$('#ntx');if(tx)tx.addEventListener('input',()=>{F.draft=tx.value})}
+function medForm(m){F={kind:'med',id:m.id||null};const sl=m.slots||['아침'],tm=m.times||{};
+  openSheet(`<h2>${m.id?'약 편집':'약 추가'}</h2><form id="mf">
+  <label class="fl" for="mn">약 이름</label><input id="mn" name="name" required value="${esc(m.name||'')}" placeholder="예: 콘서타 OROS 서방정">
+  <label class="fl" for="mi">성분명</label><input id="mi" name="ingr" value="${esc(m.ingr||'')}">
+  <div class="row" style="flex-wrap:nowrap"><div style="flex:1"><label class="fl" for="mc">분류</label><select id="mc" name="cat">${CATS.map(c=>`<option ${m.cat===c?'selected':''}>${c}</option>`).join('')}</select></div>
+  <div style="flex:1"><label class="fl" for="md">용량</label><input id="md" name="dose" value="${esc(m.dose||'')}" placeholder="예: 27mg 1정"></div></div>
+  <span class="fl">복용 시간 · 알림</span>${SLOTS.map((s,i)=>`<label class="slot"><input type="checkbox" name="s${i}" ${sl.includes(s)?'checked':''}><span>${s}</span>${s==='필요시'?'<span class="mut">알림 없음</span>':`<input type="time" name="t${i}" value="${esc(tm[s]||DEFT[s])}" aria-label="${s} 시간">`}</label>`).join('')}
+  ${m.id?`<div class="sw-t"><span>지금 복용 중</span><button type="button" class="tog${m.active!==false?' on':''}" id="mact" data-act="tog-self" aria-label="복용 중"></button></div>`:''}
+  <div class="foot">${m.id?`<button type="button" class="btn" data-act="med-del" data-id="${esc(m.id)}">삭제</button>`:'<button type="button" class="btn" data-act="close">취소</button>'}<button class="btn pri">저장</button></div></form>`);
+  $('#mf').addEventListener('submit',e=>{e.preventDefault();const fd=new FormData(e.target),slots=[],times={};
+    SLOTS.forEach((s,i)=>{if(fd.get('s'+i)){slots.push(s);if(fd.get('t'+i))times[s]=fd.get('t'+i)}});
+    const old=medById(F.id)||{};const it={...old,id:F.id||nid(),name:String(fd.get('name')).trim(),ingr:String(fd.get('ingr')||'').trim(),cat:fd.get('cat'),dose:String(fd.get('dose')||'').trim(),slots,times,
+      active:F.id?$('#mact').classList.contains('on'):true,created:old.created||ymd(new Date()),color:old.color||PAL[S.meds.length%PAL.length]};
+    if(!it.name)return;if(F.id)S.meds=S.meds.map(x=>x.id===it.id?it:x);else S.meds.push(it);
+    put('meds',it);closeSheet();toast(`${it.name} 저장했어요`);render()})}
+
+/* ---------- status record ---------- */
+function recForm(id){const l=id?S.logs.find(x=>x.id===id):null,now=new Date();
+  F={kind:'rec',id:l?.id||null,sc:{...(l?.sc||{})},meds:new Set(l?.medIds||actMeds().map(m=>m.id))};
+  openSheet(`<h2>${l?'기록 수정':'지금 어땠나요?'}</h2>
+  <div class="row" style="flex-wrap:nowrap"><div style="flex:1"><label class="fl" for="rd">날짜</label><input type="date" id="rd" value="${esc(l?.date||ymd(now))}"></div><div style="flex:1"><label class="fl" for="rt">시간</label><input type="time" id="rt" value="${esc(l?.time||hm(now))}"></div></div>
+  ${S.meds.length?`<span class="fl">어떤 약 이후인가요?</span><div class="chips" style="flex-wrap:wrap">${S.meds.map(m=>`<button type="button" class="${F.meds.has(m.id)?'on':''}" data-act="rec-med" data-id="${esc(m.id)}">${esc(m.name)}</button>`).join('')}</div>`:''}
+  <span class="fl">상태 <span class="mut" style="font-weight:400">· 0 = 전혀 없음, 4 = 아주 강함 · 해당하는 것만 골라도 돼요</span></span>
+  ${MET.map(m=>`<div class="mrow${m.g?' good':''}"><div class="lb"><span>${m.n}</span><span class="mut" style="font-weight:400" data-sv="${m.k}"${F.sc[m.k]!=null?` style="color:${GCT[ci(m,F.sc[m.k])]}"`:''}>${F.sc[m.k]!=null?F.sc[m.k]+' / 4':'–'}</span></div><div class="lv5">${LVL.map((t,v)=>`<button type="button" class="${F.sc[m.k]===v?'on':''}${v>=1&&v<=3?' dk':''}" style="--gc:${GC[ci(m,v)]}" data-act="rec-sc" data-k="${m.k}" data-v="${v}"aria-label="${m.n} ${v}점 (${t})">${v}</button>`).join('')}</div></div>`).join('')}
+  <label class="fl" for="rn">한 줄 일기</label><input id="rn" maxlength="100" value="${esc(l?.note||'')}" placeholder="예: 오후에 집중 잘 됐는데 점심을 거의 못 먹음">
+  <div class="foot"><button class="btn" data-act="close">취소</button><button class="btn pri" data-act="rec-save">저장</button></div>`)}
+function recSave(){const date=$('#rd').value||ymd(new Date()),time=$('#rt').value||hm(new Date());
+  const old=F.id?S.logs.find(x=>x.id===F.id):null;
+  const it={id:F.id||nid(),type:'status',date,time,ts:old?.ts&&old.date===date&&old.time===time?old.ts:+new Date(pd(date).setHours(...time.split(':').map(Number))),medIds:[...F.meds],sc:F.sc,note:$('#rn').value.trim()};
+  if(!Object.keys(it.sc).length&&!it.note){toast('상태를 하나 이상 고르거나 일기를 적어 주세요');return}
+  const before=xpInfo().L;if(old)S.logs=S.logs.map(x=>x.id===it.id?it:x);else S.logs.push(it);
+  put('logs',it);closeSheet();const after=xpInfo();toast(after.L>before?`레벨 업! Lv.${after.L} ${after.title}`:old?'수정했어요':`기록했어요 +${20+(it.note?10:0)} XP`);render()}
+
+/* ---------- prescriptions ---------- */
+function shrink(file){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);
+  img.onload=()=>{const sc=Math.min(1,1100/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.62))};img.onerror=rej;img.src=u})}
+const okImg=s=>typeof s==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s);
+function rxForm(id){const r=id?S.rx.find(x=>x.id===id):{};F={kind:'rx',id:r.id||null,img:r.img||''};
+  openSheet(`<h2>${r.id?'처방전 수정':'처방전 저장'}</h2><form id="xf">
+  <label class="fl">처방전 사진</label><input type="file" accept="image/*" id="xi"><div id="xp" class="big" style="margin-top:8px">${okImg(F.img)?`<img src="${F.img}" alt="처방전 사진">`:''}</div>
+  <div class="row" style="flex-wrap:nowrap"><div style="flex:1"><label class="fl" for="xd">처방일</label><input type="date" id="xd" name="date" value="${esc(r.date||ymd(new Date()))}"></div><div style="flex:1"><label class="fl" for="xn">처방 일수</label><input id="xn" name="days" inputmode="numeric" value="${esc(r.days||'')}" placeholder="예: 28"></div></div>
+  <label class="fl" for="xh">병원 · 의사</label><input id="xh" name="hosp" value="${esc(r.hosp||'')}">
+  <label class="fl" for="xm">처방된 약</label><textarea id="xm" name="meds" placeholder="약 이름과 용량, 복용법">${esc(r.meds||'')}</textarea>
+  <label class="fl" for="xo">메모</label><input id="xo" name="memo" value="${esc(r.memo||'')}" placeholder="예: 다음 진료 때 졸림 이야기하기">
+  <div class="foot">${r.id?`<button type="button" class="btn" data-act="rx-del" data-id="${esc(r.id)}">삭제</button>`:'<button type="button" class="btn" data-act="close">취소</button>'}<button class="btn pri">저장</button></div></form>`);
+  $('#xi').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{F.img=await shrink(f);$('#xp').innerHTML=`<img src="${F.img}" alt="처방전 사진">`}catch(er){toast('사진을 읽지 못했어요')}});
+  $('#xf').addEventListener('submit',e=>{e.preventDefault();const fd=new FormData(e.target),o=Object.fromEntries(['date','days','hosp','meds','memo'].map(k=>[k,String(fd.get(k)||'').trim()]));
+    const it={id:F.id||nid(),...o,img:F.img,ts:Date.now()};const isNew=!F.id;
+    if(F.id)S.rx=S.rx.map(x=>x.id===it.id?it:x);else S.rx.push(it);put('rx',it);closeSheet();toast(isNew?'처방전을 저장했어요 +15 XP':'수정했어요');render()})}
+function vMore(){const rx=S.rx.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''));let perm='이 화면에서는 시스템 알림을 쓸 수 없어요';
+  try{if('Notification' in window)perm=Notification.permission==='granted'?'시스템 알림 허용됨':Notification.permission==='denied'?'시스템 알림이 차단돼 있어요':'시스템 알림 미허용'}catch(e){}
+  return `<section><div class="sh"><h2>처방전</h2><button class="btn pri" data-act="rx-new">+ 저장</button></div>
+  ${rx.length?rx.map(r=>`<div class="rx"><button class="th" data-act="rx-edit" data-id="${esc(r.id)}" ${okImg(r.img)?`style="background-image:url('${r.img}')"`:''} aria-label="처방전 열기">${okImg(r.img)?'':'사진 없음'}</button><div><b>${esc(r.date)}</b> ${r.days?`<span class="tag">${esc(r.days)}일분</span>`:''}<br><span class="mut">${esc(r.hosp||'병원 미입력')}</span><p style="margin:4px 0 0;font-size:14px;white-space:pre-line">${esc(r.meds)}</p>${r.memo?`<p class="mut" style="margin:4px 0 0">${esc(r.memo)}</p>`:''}</div></div>`).join('')
+  :'<div class="empty">처방전 사진과 처방 내용을 날짜별로 보관해요.</div>'}</section>
+  <section><div class="sh"><h2>복약 알림</h2></div><div class="card">
+  <div class="sw-t"><span>복용 시간에 알려 주기</span><button class="tog${S.settings.notify?' on':''}" data-act="notif" aria-label="복약 알림" aria-pressed="${!!S.settings.notify}"></button></div>
+  <p class="mut" style="margin:4px 0 10px">시간은 ‘약’ 탭에서 약마다 정해요. 이 앱이 열려 있을 때 화면 위에 알림이 뜨고, 놓친 복용은 2시간 동안 표시돼요. 앱을 닫으면 울리지 않으니 꼭 필요한 알림은 휴대폰 알람도 함께 맞춰 주세요.</p>
+  <div class="row"><button class="btn" data-act="perm">시스템 알림 켜기</button><span class="mut">${perm}</span></div></div></section>
+  <section><div class="sh"><h2>백업</h2></div><div class="card">
+  <p style="margin:0 0 6px">저장 상태: <b id="sync">${esc(SYNC)}</b></p><p class="mut" style="margin:0 0 12px">기록은 이 기기의 브라우저에만 저장돼요. 브라우저 데이터를 지우면 함께 사라지니 가끔 백업해 두세요.</p>
+  <div class="row"><button class="btn pri" data-act="exp-file">백업 파일 저장</button><button class="btn" data-act="exp-copy">백업 복사</button></div>
+  <label class="fl" for="imp">백업 불러오기</label><input type="file" id="impf" accept=".json,application/json" aria-label="백업 파일 선택">
+  <textarea id="imp" placeholder="또는 복사해 둔 백업 내용을 여기에 붙여넣기" style="margin-top:8px"></textarea>
+  <button class="btn" data-act="imp" style="margin-top:8px">붙여넣은 내용 불러오기</button>
+  <p class="mut" style="margin:10px 0 0">약 ${S.meds.length}개 · 기록 ${S.logs.length}개 · 처방전 ${S.rx.length}장</p></div></section>
+  <section><div class="sh"><h2>자동 백업</h2></div><div class="card"><p style="margin:0 0 4px">하루에 한 번, 앱을 열 때 그날의 상태를 저장하고 최근 7일치를 보관해요.</p><p class="mut" style="margin:0 0 8px">실수로 지우거나 잘못 불러왔을 때 되돌릴 수 있어요. 처방전 사진은 용량 때문에 자동 백업에서 빠지고, 되돌려도 지금 사진은 그대로 남아요.</p><div id="snaps"><p class="mut">불러오는 중…</p></div></div></section>`}
+function backup(){return JSON.stringify({app:'복약일지',v:1,exported:new Date().toString(),meds:S.meds,logs:S.logs,rx:S.rx,settings:S.settings})}
+const SNAPK='bogyak.snaps';
+const snapOf=()=>({at:Date.now(),meds:S.meds,logs:S.logs,rx:S.rx.map(r=>({...r,img:''}))});
+function lsSnaps(){try{return JSON.parse(localStorage.getItem(SNAPK)||'[]')}catch(e){return[]}}
+async function listSnaps(){if(DB){try{const q=await DB.collection(BASE+'snaps').get();return q.docs.map(d=>({...d.data()})).sort((a,b)=>b.at-a.at)}catch(e){return[]}}return lsSnaps()}
+async function writeSnap(id,label){const sn={id,label,...snapOf()};
+  if(DB){try{await DB.collection(BASE+'snaps').doc(id).set(sn)}catch(e){return false}}
+  else{try{const L=[sn,...lsSnaps().filter(x=>x.id!==id)].slice(0,8);localStorage.setItem(SNAPK,JSON.stringify(L))}catch(e){return false}}return true}
+async function autoSnap(){const today=ymd(new Date());if(S.settings.lastSnap===today||(!S.meds.length&&!S.logs.length))return;
+  if(!await writeSnap('d'+today,today))return;S.settings.lastSnap=today;saveSet();
+  const L=(await listSnaps()).filter(x=>x.id.startsWith('d'));for(const old of L.slice(7)){if(DB){try{await DB.collection(BASE+'snaps').doc(old.id).delete()}catch(e){}}}
+  if(U.view==='more')fillSnaps()}
+async function fillSnaps(){const el=$('#snaps');if(!el)return;const L=await listSnaps();if(!$('#snaps'))return;
+  el.innerHTML=L.length?L.map(x=>`<div class="snap"><span><b>${esc(x.id==='undo'?'되돌리기 직전':(()=>{const p=String(x.label||'').split('-');return p.length===3?`${+p[1]}월 ${+p[2]}일`:String(x.label||'')})())}</b><br><span class="mut">약 ${(x.meds||[]).length} · 기록 ${(x.logs||[]).length} · 처방전 ${(x.rx||[]).length}</span></span><button class="btn" data-act="snap-restore" data-id="${esc(x.id)}">이 시점으로 되돌리기</button></div>`).join(''):'<p class="mut" style="margin:6px 0 0">아직 자동 백업이 없어요. 내일부터 하루 한 번 만들어져요.</p>'}
+async function restoreSnap(id){const sn=(await listSnaps()).find(x=>x.id===id);if(!sn){toast('백업을 찾지 못했어요');return}
+  if(id!=='undo')await writeSnap('undo','되돌리기 직전');
+  for(const k of LISTS){const keep=new Map((sn[k]||[]).filter(x=>x&&typeof x.id==='string').map(x=>[x.id,{...x}]));
+    if(k==='rx')for(const r of keep.values()){const cur=S.rx.find(c=>c.id===r.id);r.img=cur&&okImg(cur.img)?cur.img:''}
+    for(const cur of S[k])if(!keep.has(cur.id))await rm(k,cur.id);S[k]=[...keep.values()];for(const it of S[k])await put(k,it)}
+  toast('선택한 날의 상태로 되돌렸어요');render()}
+async function importText(t){let o;try{o=JSON.parse(t)}catch(e){toast('백업 형식이 아니에요');return}
+  if(!o||!Array.isArray(o.meds)||!Array.isArray(o.logs)){toast('백업 형식이 아니에요');return}
+  let n=0;for(const k of LISTS)for(const it of (o[k]||[])){if(!it||typeof it.id!=='string')continue;if(k==='rx'&&it.img&&!okImg(it.img))it.img='';
+    const i=S[k].findIndex(x=>x.id===it.id);if(i>=0)S[k][i]=it;else S[k].push(it);put(k,it);n++}
+  toast(`${n}개 항목을 불러왔어요`);render()}
+
+/* ---------- sheet, reminders, routing ---------- */
+function openSheet(h){const el=$('#sheet-in'),keep=!$('#sheet').hidden&&F&&F.kind==='note'&&el.dataset.k===F.kind+F.id,top=el.scrollTop;el.innerHTML=h;el.dataset.k=F?F.kind+(F.id||''):'';$('#sheet').hidden=false;el.scrollTop=keep?top:0}
+function closeSheet(){$('#sheet').hidden=true;F=null}
+$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet()});
+const alerted=new Set();
+function checkRem(){if(!S.settings.notify)return;const now=new Date(),d=ymd(now),cur=hm(now),mins=t=>{const[a,b]=t.split(':').map(Number);return a*60+b};const due=[];
+  for(const m of actMeds())for(const s of m.slots||[]){const t=(m.times||{})[s];if(!t||s==='필요시')continue;const diff=mins(cur)-mins(t);
+    if(diff>=0&&diff<=120&&!taken(m.id,s,d))due.push({m,s,t})}
+  $('#remind').innerHTML=due.length?`<div class="wrap"><span><b>복용할 시간이에요</b><br><span class="mut">${due.map(x=>`${x.t} ${esc(x.s)} · ${esc(x.m.name)}`).join('<br>')}</span></span><button class="btn pri" data-act="dose-all">다 먹었어요</button></div>`:'';
+  for(const x of due){const key=d+x.m.id+x.s;if(alerted.has(key))continue;alerted.add(key);
+    try{if('Notification' in window&&Notification.permission==='granted')new Notification('복약 시간이에요',{body:`${x.s} · ${x.m.name}`})}catch(e){}}}
+function setDose(mId,s,d,on,tm){const id=doseId(d,mId,s);if(on){const now=new Date(),past=d!==ymd(now)&&tm;const it={id,type:'dose',date:d,time:past?tm:hm(now),ts:past?+new Date(pd(d).setHours(...tm.split(':').map(Number))):+now,medId:mId,slot:s};S.logs.push(it);put('logs',it)}
+  else{S.logs=S.logs.filter(l=>l.id!==id);rm('logs',id)}}
+function render(){header();const v=U.view;document.querySelectorAll('nav.tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
+  $('#view').innerHTML=v==='log'?vLog():v==='stats'?vStats():v==='meds'?vMeds():v==='more'?vMore():vToday();
+  ro.disconnect();if(v==='stats'&&$('#chartbox'))ro.observe($('#chartbox'));if(v==='more')fillSnaps();checkRem()}
+function route(){const h=location.hash.slice(1);U.view=['today','log','stats','meds','more'].includes(h)?h:'today';render();window.scrollTo(0,0)}
+window.addEventListener('hashchange',route);
+
+const A={
+  'dose-grp':b=>{const today=ymd(new Date()),d=U.day||today;if(d>today)return;const k=b.dataset.k,it=(dayGroups().find(x=>x[0]===k)||[,[]])[1],all=it.every(({m,s})=>taken(m.id,s,d));
+    let n=0;for(const{m,s}of it){if(all)setDose(m.id,s,d,false);else if(!taken(m.id,s,d)){setDose(m.id,s,d,true,(m.times||{})[s]||DEFT[s]||'12:00');n++}}
+    toast(all?'복용 체크를 취소했어요':`${n}개 복용 체크 +${n*5} XP`);render()},
+  day:b=>{U.day=b.dataset.d===ymd(new Date())?'':b.dataset.d;render()},
+  wk:b=>{U.wk=Math.min(0,U.wk+ +b.dataset.d);render()},
+  'dose-all':()=>{const now=new Date(),d=ymd(now),cur=hm(now);for(const m of actMeds())for(const s of m.slots||[]){const t=(m.times||{})[s];if(t&&s!=='필요시'&&t<=cur&&!taken(m.id,s,d))setDose(m.id,s,d,true)}toast('복약 체크 완료');render()},
+  'rec-open':b=>recForm(b.dataset.id),
+  'rec-sc':b=>{const k=b.dataset.k,v=+b.dataset.v;if(F.sc[k]===v)delete F.sc[k];else F.sc[k]=v;b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',+x.dataset.v===F.sc[k]));const sv=document.querySelector(`[data-sv="${k}"]`);if(sv)sv.textContent=F.sc[k]!=null?F.sc[k]+' / 4':'–';if(sv)sv.style.color=F.sc[k]!=null?GCT[ci(MET.find(x=>x.k===k),F.sc[k])]:''},
+  'rec-med':b=>{const i=b.dataset.id;F.meds.has(i)?F.meds.delete(i):F.meds.add(i);b.classList.toggle('on',F.meds.has(i))},
+  'rec-save':recSave,
+  'log-del':b=>{if(!b.dataset.armed){b.dataset.armed=1;b.textContent='한 번 더 누르면 삭제';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='삭제'}},3000);return}
+    S.logs=S.logs.filter(l=>l.id!==b.dataset.id);rm('logs',b.dataset.id);toast('삭제했어요');render()},
+  lf:b=>{U.lf=b.dataset.k;render()},
+  per:b=>{U.per=b.dataset.k;U.off=0;render()},
+  off:b=>{U.off=Math.max(0,U.off+ +b.dataset.d);render()},
+  sm:b=>{const k=b.dataset.k;if(U.sm.includes(k)){if(U.sm.length>1)U.sm=U.sm.filter(x=>x!==k)}else{U.sm.push(k);if(U.sm.length>4)U.sm.shift()}render()},
+  cat:b=>{U.cat=b.dataset.k;render();const q=$('#q');if(q)q.blur()},
+  'med-new':b=>medForm({name:b.dataset.name||''}),
+  'med-edit':b=>medForm(medById(b.dataset.id)||{}),
+  'db-add':b=>{const d=DRUGS[+b.dataset.i];medForm({name:d.n,ingr:d.i,cat:d.c})},
+  'tog-self':b=>b.classList.toggle('on'),
+  'med-del':b=>{if(!b.dataset.armed){b.dataset.armed=1;b.textContent='한 번 더 누르면 삭제';return}
+    S.meds=S.meds.filter(m=>m.id!==b.dataset.id);rm('meds',b.dataset.id);closeSheet();toast('약을 삭제했어요. 지난 기록은 남아 있어요.');render()},
+  'rx-new':()=>rxForm(),'rx-edit':b=>rxForm(b.dataset.id),
+  'rx-del':b=>{if(!b.dataset.armed){b.dataset.armed=1;b.textContent='한 번 더 누르면 삭제';return}S.rx=S.rx.filter(r=>r.id!==b.dataset.id);rm('rx',b.dataset.id);closeSheet();render()},
+  notif:()=>{S.settings.notify=!S.settings.notify;saveSet();render()},
+  perm:async()=>{try{if(!('Notification' in window))throw 0;const p=await Notification.requestPermission();toast(p==='granted'?'시스템 알림을 켰어요':'이 화면에서는 시스템 알림이 막혀 있어요. 앱 안 알림은 계속 떠요.')}catch(e){toast('이 화면에서는 시스템 알림을 쓸 수 없어요. 앱 안 알림은 계속 떠요.')}render()},
+  'exp-file':async()=>{try{const dl=window.claude&&await claude.use('downloads');if(!dl){const u=URL.createObjectURL(new Blob([backup()],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download=`복약일지-백업-${ymd(new Date())}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('백업 파일을 저장했어요');return}await dl.save({filename:`복약일지-백업-${ymd(new Date())}.json`,data:backup()});toast('백업 파일을 저장했어요')}
+    catch(e){toast(e&&e.code==='declined'?'저장을 취소했어요':'파일 저장을 쓸 수 없어요. ‘백업 복사’를 이용해 주세요.')}},
+  'exp-copy':async()=>{try{await navigator.clipboard.writeText(backup());toast('백업 내용을 복사했어요. 메모 앱 등에 붙여넣어 보관하세요.')}catch(e){$('#imp').value=backup();toast('아래 칸의 내용을 길게 눌러 복사해 주세요')}},
+  imp:()=>importText($('#imp').value),
+  'lv-guide':lvGuide,
+  'snap-restore':b=>{if(!b.dataset.armed){b.dataset.armed=1;b.textContent='한 번 더 누르면 되돌려요';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='이 시점으로 되돌리기'}},3000);return}b.disabled=true;b.textContent='되돌리는 중…';restoreSnap(b.dataset.id)},
+  swipe:b=>{const w=b.parentNode,open=w.scrollLeft>4;document.querySelectorAll('.swipe').forEach(x=>{if(x!==w&&x.scrollLeft>4)x.scrollTo({left:0,behavior:'smooth'})});w.scrollTo({left:open?0:w.scrollWidth,behavior:'smooth'})},
+  'note-open':b=>noteSheet(b.dataset.id),
+  'note-add':()=>{const m=medById(F&&F.id),t=$('#ntx').value.trim();if(!m||!t){toast('메모 내용을 적어 주세요');return}
+    m.notes=[...(m.notes||[]),{id:nid(),date:$('#ntd').value||ymd(new Date()),text:t,tag:F.tag,ts:Date.now()}];F.draft='';put('meds',m);toast('메모를 저장했어요');noteSheet(m.id);render()},
+  'note-tag':b=>{F.tag=b.dataset.k;noteSheet(F.id)},
+  'note-flt':b=>{F.flt=b.dataset.k;noteSheet(F.id)},
+  'howto-save':()=>{const m=medById(F&&F.id);if(!m)return;m.howto=$('#nhow').value.trim();put('meds',m);toast(m.howto?'고정 메모를 저장했어요':'고정 메모를 지웠어요');render()},
+  'note-del':b=>{if(!b.dataset.armed){b.dataset.armed=1;b.textContent='한 번 더 누르면 삭제';return}const m=medById(F&&F.id);if(!m)return;
+    m.notes=(m.notes||[]).filter(n=>n.id!==b.dataset.n);put('meds',m);noteSheet(m.id);render()},
+  close:closeSheet
+};
+let swX=null,swY=0,swAt=0;
+document.addEventListener('pointerdown',e=>{if(e.target.closest('.week')){swX=e.clientX;swY=e.clientY}else swX=null});
+document.addEventListener('pointerup',e=>{if(swX==null)return;const dx=e.clientX-swX,dy=e.clientY-swY;swX=null;
+  if(Math.abs(dx)<45||Math.abs(dx)<Math.abs(dy)*1.3)return;const d=dx<0?1:-1;if(d>0&&U.wk>=0){return}
+  swAt=Date.now();U.wk+=d;render();const w=$('.week');if(w){w.animate([{transform:`translateX(${d*40}px)`,opacity:.3},{transform:'none',opacity:1}],{duration:220,easing:'ease-out'})}});
+document.addEventListener('pointercancel',()=>{swX=null});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;if(Date.now()-swAt<350&&e.target.closest('.week'))return;const f=A[b.dataset.act];if(f){e.preventDefault();f(b,e)}});
+document.addEventListener('input',e=>{if(e.target.id==='q'){U.q=e.target.value;$('#dres').innerHTML=dres()}});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.ch==='smed'){U.smed=t.value;render()}
+  if(t.id==='impf'&&t.files[0]){const r=new FileReader();r.onload=()=>importText(String(r.result));r.readAsText(t.files[0])}});
+route();
+setInterval(checkRem,30000);
+setTimeout(cloud,0);
+setTimeout(()=>{if(!DB)autoSnap()},15000);
+}
+</script>
+</body>
+</html>
