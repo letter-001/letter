@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">둘이서</string>
+    <string name="widget_dday">디데이</string>
+    <string name="widget_bucket">버킷리스트</string>
+    <string name="widget_dday_desc">함께한 날과 다가오는 기념일</string>
+    <string name="widget_bucket_desc">남은 버킷리스트를 보고 바로 체크</string>
+</resources>

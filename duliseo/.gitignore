@@ -1,0 +1,8 @@
+.gradle/
+build/
+local.properties
+keystore.properties
+*.jks
+*.apk
+# 개인 버킷리스트가 들어가는 초기 데이터. 공개 저장소에 올리지 않는다.
+private/

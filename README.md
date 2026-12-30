@@ -44,3 +44,26 @@ https://letter-001.github.io/letter/daily/
 읽음 표시와 메모도 쓰는 기기의 브라우저에만 저장됩니다.
 
 파이썬 실행기는 [Skulpt](https://skulpt.org)를 사용했습니다. (라이선스: `daily/python/skulpt-LICENSE`)
+
+## duliseo
+
+둘이서. 커플 버킷리스트를 기록하는 안드로이드 앱입니다. (안드로이드 10 이상)
+
+### 기능
+
+- 디데이: 함께한 날, 100일 단위와 기념일 자동 계산, 매년 반복
+- 버킷리스트: 분류, 하기로 한 날, 완료 체크, 메모, 사진
+- 기록: 완료한 버킷과 따로 남긴 기록을 날짜순으로 보기
+- 사진: 원본 그대로 보관, 월별로 모아 보기, 갤러리에 저장
+- 백업: 기록과 사진을 파일 하나로 저장, 상대방에게 보내서 합치기
+- 홈 화면 위젯: 디데이, 버킷리스트(위젯에서 바로 체크)
+
+### 빌드
+
+`duliseo` 폴더에서 `./gradlew :app:assembleDebug`, 테스트는 `./gradlew :app:testDebugUnitTest` 입니다.
+
+- `private/seed.json`이 있으면 첫 실행 때 그 목록으로 시작합니다. 개인 기록이라 저장소에는 올리지 않습니다.
+- 서명 키(`keystore.properties`, `*.jks`)도 올리지 않습니다. 키가 바뀌면 설치된 앱을 업데이트할 수 없습니다.
+- 기록은 휴대폰 안에만 저장되고 서버로 보내지 않습니다.
+
+글꼴은 [Pretendard](https://github.com/orioncactus/pretendard)를 사용했습니다. (라이선스: `duliseo/licenses/Pretendard-LICENSE.txt`)
