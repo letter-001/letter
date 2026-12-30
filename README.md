@@ -1,7 +1,7 @@
 # letter
 
 만든 웹페이지를 폴더별로 모아둔 저장소입니다.
-Claude AI를 이용해서 만들었습니다.
+개발 과정에서 Claude AI를 사용하였습니다.
 
 모아보기: https://letter-001.github.io/letter/
 
